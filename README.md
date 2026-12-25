@@ -2,12 +2,12 @@
 
 ## 母子角色
 
-<p>
-  <img src="assets/characters/mother.png" alt="长卷发、灰卫衣的妈妈" width="300">
-  <img src="assets/characters/son.png" alt="穿浅蓝色抓绒衫的儿子" width="240">
-</p>
+| 妈妈 · 正脸 | 妈妈 · 全身 | 儿子 · 全身 |
+|:---:|:---:|:---:|
+| [<img src="assets/characters/mother-front.png" alt="妈妈的正脸，长卷发、金色耳钉和微笑" width="240">](assets/characters/mother-front.png) | [<img src="assets/characters/mother.png" alt="长卷发、灰卫衣的妈妈" width="200">](assets/characters/mother.png) | [<img src="assets/characters/son.png" alt="穿浅蓝色抓绒衫的儿子" width="160">](assets/characters/son.png) |
+| 1254 × 1254 | 1024 × 1536 | 1024 × 1536 |
 
-[妈妈](assets/characters/mother.png) · [儿子](assets/characters/son.png)　两张独立的透明背景 PNG，均为 1024 × 1536。
+角色素材均为透明背景 PNG。妈妈的脸型和笑容以[正脸定稿](assets/characters/mother-front.png)为准。
 
 ## 家里的两张书桌
 
