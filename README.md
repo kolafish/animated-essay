@@ -24,3 +24,7 @@
 | [妈妈的书桌](assets/scenes/home-study/mother-desk.png) | [孩子的书桌与懒人沙发](assets/scenes/home-study/study-corner.png) | [大沙发](assets/scenes/home-study/sofa.png) |
 |:---:|:---:|:---:|
 | ![电脑、台灯和零食](assets/scenes/home-study/mother-desk.png) | ![窗前学习区和云朵抱枕](assets/scenes/home-study/study-corner.png) | ![花朵抱枕、毛绒玩具和童书](assets/scenes/home-study/sofa.png) |
+
+## 圣诞餐厅与两只蜜袋鼯
+
+[![餐厅全景，左边是餐桌和圣诞树挂饰，右边的笼子里有两只蜜袋鼯、薄荷绿跑轮和杏色滑梯](assets/scenes/dining-room/room.png)](assets/scenes/dining-room/room.png)
