@@ -9,6 +9,14 @@
 
 角色素材均为透明背景 PNG。妈妈的脸型和笑容以[正脸定稿](assets/characters/mother-front.png)为准。
 
+## 妈妈的三套穿搭
+
+| 条纹毛衣和米白牛仔裤 | 白色长袖和橄榄绿工装裤 | 灰色开衫和深蓝牛仔裤 |
+|:---:|:---:|:---:|
+| [<img src="assets/characters/mother-outfits/01-striped-knit.png" alt="妈妈穿条纹毛衣、米白牛仔裤和米白色老爹鞋" width="240">](assets/characters/mother-outfits/01-striped-knit.png) | [<img src="assets/characters/mother-outfits/02-olive-cargo.png" alt="妈妈穿白色长袖、橄榄绿工装裤和米白色老爹鞋" width="240">](assets/characters/mother-outfits/02-olive-cargo.png) | [<img src="assets/characters/mother-outfits/03-grey-cardigan.png" alt="妈妈穿灰色麻花针织开衫、深蓝牛仔裤和米白色老爹鞋" width="240">](assets/characters/mother-outfits/03-grey-cardigan.png) |
+
+三套穿搭均为 1024 × 1536 的透明背景 PNG，点击图片可查看原图。
+
 ## 家里的两张书桌
 
 [![客厅全景](assets/scenes/home-study/room.png)](assets/scenes/home-study/room.png)
