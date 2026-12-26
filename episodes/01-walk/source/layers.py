@@ -6,17 +6,18 @@ import math
 
 import captions
 import skia as sk
-from timeline import CUES, FPS, FRAMES, TITLE
+from timeline import CUES, FPS, FRAMES, SIZE, TITLE
 
 DIR = captions.EPISODE / "layers"
 INDEX = DIR / "strips.json"
-W, H = 1280, 720
+W, H = SIZE
 
 
 def raster(name, fn, *args):
     s = sk.Surface(W, H)
     c = s.getCanvas()
     c.clear(sk.ColorTRANSPARENT)
+    c.scale(W / 1280, H / 720)
     fn(c, *args)
     file = DIR / (name + ".png")
     s.makeImageSnapshot().save(str(file), sk.kPNG)
@@ -30,7 +31,7 @@ def register(layers, name, tag, a, b, painter, *params):
     for f in range(first, last):
         t = (f - 1) / FPS
         held = (tag == "title" and t > TITLE + 0.47) or (
-            tag.startswith("item") and a + 0.315 < t < b - 0.15
+            tag.startswith("item") and a + 0.37 < t < b - 0.21
         )
         if held and strip is not None:
             strip["end"] = f + 1
@@ -64,24 +65,11 @@ def main():
         return
     DIR.mkdir(exist_ok=True)
     layers = []
-    # Only the cropped, animated inserts ship with the episode. When the private
-    # originals are unavailable, preserve those strips and their native timing.
-    redraw = all(path.is_file() for path in captions.INSERT_SOURCES)
-    if not redraw:
-        saved = json.loads(INDEX.read_text(encoding="utf8"))
-
-        def preserve(tag):
-            rows = [r for r in saved if r["file"].startswith(tag + "-")]
-            if not rows or not all((DIR / r["file"]).is_file() for r in rows):
-                raise FileNotFoundError(
-                    f"请从 Git 恢复 {tag} 图层及 layers/strips.json"
-                )
-            layers.extend(rows)
-
     # Resolve the fonts before touching the existing subtitle files.
     captions.font(42)
     captions.title_shapes()
     for i, (a, b, speaker, text) in enumerate(CUES):
+        text = captions.caption_text(text)
         c = raster(f"line-{i + 1:02}", captions.subtitle, speaker, text)
         layers.append(
             {
@@ -92,17 +80,12 @@ def main():
                 "channel": 3,
             }
         )
-        if 4 <= i <= 7:
-            name = ("Pawtale", "老余口述", "Life Mem", "海马卷卷")[i - 4]
-            tag = f"item{i - 3}"
-            if redraw:
-                register(layers, name, tag, a, b, captions.project, i - 4, a, b)
-            else:
-                preserve(tag)
-    if captions.PHONE.is_file():
-        register(layers, "手机 · 海马卷卷", "phone", 4.25, 5.95, captions.focus)
-    else:
-        preserve("phone")
+    ends = (*captions.CARD_TIMES[1:4], captions.CARD_OUT, captions.FIFTH_OUT)
+    for i, (name, start, end) in enumerate(
+        zip(captions.PROJECTS, captions.CARD_TIMES, ends)
+    ):
+        register(layers, name, f"item{i + 1}", start, end, captions.project, i)
+    register(layers, "手机 · 海马卷卷", "phone", 4.25, 5.95, captions.focus)
     register(layers, "片名", "title", TITLE + 0.02, FRAMES / FPS, captions.title)
     INDEX.write_text(
         json.dumps(layers, ensure_ascii=False, indent=2) + "\n", encoding="utf8"

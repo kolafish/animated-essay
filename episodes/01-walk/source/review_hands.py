@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from timeline import SECONDS
+from timeline import SECONDS, SIZE
 
 EP = Path(__file__).resolve().parents[1]
 VIDEO = EP / "video"
@@ -22,6 +22,24 @@ FPS = 24
 
 def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *args], check=True)
+
+
+def count_sheet(movie, target):
+    # Four successive counts, the unexpected fifth and the final composition.
+    select = "+".join(f"eq(n,{2 * (f - 1)})" for f in (174, 205, 240, 274, 506, 526))
+    ffmpeg(
+        "-i",
+        movie,
+        "-vf",
+        f"select='{select}',scale=720:405:flags=lanczos,tile=2x3:padding=4:color=white",
+        "-frames:v",
+        "1",
+        "-q:v",
+        "2",
+        "-pix_fmt",
+        "yuvj444p",
+        target,
+    )
 
 
 def preview(movie, target, cuts=CUTS, title="小孩哥数到五"):
@@ -73,7 +91,7 @@ def preview(movie, target, cuts=CUTS, title="小孩哥数到五"):
     video, audio = streams
     frames = sum(end - start for start, end in cuts)
     if (
-        (video["width"], video["height"]) != (1280, 720)
+        (video["width"], video["height"]) != SIZE
         or video["avg_frame_rate"] != f"{FPS}/1"
         or int(video["nb_frames"]) != frames
         or audio["channels"] != 2
@@ -94,7 +112,7 @@ def package(target):
 
 在「01 · 冬天的奥森」中选中妈妈的面部网格，打开形态键，可以调整嘴角、眼神和眉毛。第 346 帧她避开孩子的目光，第 361–379 帧切到低枝上的乌鸦，第 380 帧回到妈妈的近景。乌鸦和栖枝的特写模型只在这个镜头里显示。
 
-第 482–507 帧是手部特写。拇指在第 486–505 帧慢慢展开。第 508 帧切回小孩哥看妈妈的反应。全片 45 秒，工程为 12 fps。成片另渲染了特写的 25 个半帧，以 24 fps 播放。
+第 482–507 帧是手部特写。拇指在第 486–505 帧慢慢展开。第 508 帧切回小孩哥看妈妈的反应。全片 45 秒，工程为 12 fps。发布版为 1920×1080，开场跟拍与手部特写另渲染了 35 和 25 个半帧，以 24 fps 播放。
 
 audio/mom-reading.wav 和 audio/boy-dialogue.wav 分别是妈妈和小孩哥的干声。另附 video/walk.srt 中文字幕。
 """
@@ -155,9 +173,27 @@ def main():
         preview(VIDEO / "aosen-dubbed.mp4", ending, ((36 * FPS, SECONDS * FPS),))
         outputs = [still, clip, ending]
         if args.clips:
+            sheet = Path(tmp) / "counting.jpg"
+            count_sheet(VIDEO / "aosen-dubbed.mp4", sheet)
+            outputs.append(sheet)
+            cover = Path(tmp) / "aosen-cover.jpg"
+            ffmpeg(
+                "-ss",
+                "44.25",
+                "-i",
+                VIDEO / "aosen-dubbed.mp4",
+                "-frames:v",
+                "1",
+                "-q:v",
+                "1",
+                "-pix_fmt",
+                "yuvj444p",
+                cover,
+            )
+            outputs.append(cover)
             for file, title, span in (
                 ("opening.mp4", "海马卷卷是什么", (0, 282)),
-                ("phone-focus.mp4", "海马卷卷 · 手机回想", (48, 210)),
+                ("phone-focus.mp4", "海马卷卷 · 手机回想", (12, 210)),
                 ("reaction.mp4", "妈妈的反应和乌鸦特写", (660, 864)),
                 ("slow-hand.mp4", "第五根手指", CUTS[-1]),
             ):

@@ -574,11 +574,12 @@ class Park:
             (-1, -44.2),
         ]:
             self.bench(s, y)
+        self.finish("园中小物 · 长椅")
         for j in range(12):
             self.lamp((-1) ** j, 14 - j * 6.28)
         for s, y in ((1, 4), (-1, -8), (1, -26.8), (1, -40)):
             self.marker(s, y)
-        self.finish("园中小物 · Benches lanterns and signs")
+        self.finish("奥森 · 路牌与路灯")
 
 
 def build():

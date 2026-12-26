@@ -49,7 +49,8 @@ def portrait(m):
     node, wire = shader(tree)
     mom = m.name.startswith("M •")
     hair = "tresses" in m.name
-    face = "heads" in m.name
+    neck = "parkas" in m.name and m.name.endswith(("e5ac8b", "e39e7a"))
+    face = "heads" in m.name or neck
     eyes = "eyes" in m.name
     white = "parkas" in m.name and mom
     tree.nodes.active = p
@@ -90,6 +91,24 @@ def portrait(m):
         if material.is_linked
         else tuple(material.default_value[:3])
     )
+    if "heads • face" in m.name or neck:
+        # Apply the finish before the animated iris and lash shaders. The
+        # neck texture already contains a dark chin shadow, so let the 3D
+        # jaw do most of the occluding as the child lifts his head.
+        wash = node("MixRGB", 355, 930)
+        wash.label = "柔肤与颈部反光"
+        plug(pigment, wash.inputs[1])
+        if neck:
+            wash.inputs[0].default_value = 0.48 if mom else 0.67
+            wash.inputs[2].default_value = (
+                (0.81, 0.41, 0.30, 1) if mom else (0.75, 0.35, 0.22, 1)
+            )
+        else:
+            glaze = node("VertexColor", 120, 1060, layer_name="柔肤")
+            wire(glaze.outputs["Alpha"], wash.inputs[0])
+            wire(glaze.outputs["Color"], wash.inputs[2])
+        pigment = wash.outputs[0]
+        wire(pigment, material)
     geom = node("NewGeometry", 530, 700)
     normal = geom.outputs["Normal"]
     view = geom.outputs["Incoming"]
@@ -97,16 +116,16 @@ def portrait(m):
     # tree shadows, sleeve creases and overlapping locks all occlude it.
     sun = norm((-0.81, -0.75, 1.0))
     hemi = dot(normal, norm((0.30, -0.60, 0.91)), 825, 860)
-    b, k = (0.32, 0.16) if hair else (0.655, 0.164) if face else (0.485, 0.23)
+    b, k = (0.32, 0.16) if hair else (0.757, 0.126) if face else (0.485, 0.23)
     ambient = math("ADD", math("MULTIPLY", hemi, k, 1020, 875), b, 1220, 875)
     if face or hair:
         ao = node("AmbientOcclusion", 880, 1325)
         ao.samples = 3
-        ao.inputs["Distance"].default_value = 0.025 if face else 0.041
+        ao.inputs["Distance"].default_value = 0.018 if face else 0.041
         shadow = math(
-            "MULTIPLY_ADD", ao.outputs["AO"], 0.24 if hair else 0.17, 1090, 1325
+            "MULTIPLY_ADD", ao.outputs["AO"], 0.24 if hair else 0.095, 1090, 1325
         )
-        shadow.node.inputs[2].default_value = 0.76 if hair else 0.83
+        shadow.node.inputs[2].default_value = 0.76 if hair else 0.905
         ambient = math("MULTIPLY", ambient, shadow, 1450, 1050)
     tint = (
         (1.1, 0.90, 0.82)
@@ -117,7 +136,7 @@ def portrait(m):
     )
     tinted = vec("MULTIPLY", pigment, tint, 830, 434)
     fill = vec("SCALE", tinted, ambient, 1690, 790)
-    weight = 0.256 if face else 0.48 if hair else 0.382 if white else 0.46
+    weight = 0.185 if face else 0.48 if hair else 0.382 if white else 0.46
     direct = vec("SCALE", pigment, weight, 1735, 370)
     diffuse = node("BsdfDiffuse", 2180, 410)
     wire(direct, diffuse.inputs[0])
@@ -201,8 +220,8 @@ def portrait(m):
         total = vec("ADD", total, bloom, 3270, 790)
     else:
         h = half(sun, -640)
-        factor = unit(dot(normal, h, 1420, -620), 55 if face else 36, 1670, -620)
-        amount = 0.024 if face else 0.064 if white else 0.019
+        factor = unit(dot(normal, h, 1420, -620), 25 if face else 36, 1670, -620)
+        amount = 0.036 if face else 0.064 if white else 0.019
         if eyes:
             amount = 0.105
         color = vec("SCALE", (amount, 0.88 * amount, 0.78 * amount), factor, 2150, -600)

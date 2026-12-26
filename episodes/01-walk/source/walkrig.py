@@ -43,12 +43,20 @@ def soft(x):
     return x * x * (3.0 - 2.0 * x)
 
 
-def flex(ob, rig, names, bend, length):
+def flex(ob, rig, names, bend, length, *, hem=None):
     """Blend the two bones across a band of cloth spanning the joint."""
     coords = np.empty(3 * len(ob.data.vertices), dtype="f")
     ob.data.vertices.foreach_get("co", coords)
-    mix = soft(0.5 + (coords[2::3] + ob.location.z - bend) / length)
-    for name, weights in zip(names, (mix, 1.0 - mix)):
+    height = coords[2::3] + ob.location.z
+    mix = soft(0.5 + (height - bend) / length)
+    influences = (mix, 1.0 - mix)
+    if hem is not None:
+        # The coat reaches well below the hip joint. Keep the hidden denim
+        # with the body, handing it over to the walking leg below the hem.
+        follow = soft((hem + 0.018 - height) / 0.12)
+        names = (*names, "衣内 · 裤腰")
+        influences = (mix * follow, (1.0 - mix) * follow, 1.0 - follow)
+    for name, weights in zip(names, influences):
         vg = ob.vertex_groups.new(name=name)
         levels = np.rint(weights * 96).astype("i")
         for level in np.unique(levels):
@@ -61,6 +69,12 @@ def flex(ob, rig, names, bend, length):
     mod = ob.modifiers.new("布料随关节弯曲", "ARMATURE")
     mod.object = rig
     mod.use_vertex_groups = True
+    if hem is None:
+        # Keep the down filling round when the bent forearm rotates forward.
+        mod.use_deform_preserve_volume = True
+        smooth = ob.modifiers.new("肘部 · 绗缝过渡", "SMOOTH")
+        smooth.factor = 0.52
+        smooth.iterations = 5
 
 
 class Skeleton:
@@ -139,12 +153,17 @@ def walk_foot(t, mom, s, u, walk):
         pos.z = (0.083 if mom else 0.073) * sin(pi * h)
         roll = 0.29 * sin(2 * pi * h) * sin(pi * h)
     pos = V((s * width, s * 0.04, 0)).lerp(pos, walk)
-    pos.z += 0.009 + 0.075 * abs(roll) * walk
+    # Keep just enough clearance to avoid coplanar soles and track.
+    pos.z += 0.002 + 0.075 * abs(roll) * walk
     return pos, roll * walk
 
 
 def legs(mom, root, lower, bones):
     items = []
+    hem = point(mom, 0, 0, 997 if mom else 1046).z
+    waist = V((0, 0, hem + 0.13))
+    tail = V((0, 0, hem))
+    bones["衣内 · 裤腰"] = (waist, tail)
     for s, side in ((-1, "右"), (1, "左")):
         boot = group(side + "脚 · 落地", parent=root)
         hip, knee, ankle, theta = rest(mom, s)
@@ -159,12 +178,13 @@ def legs(mom, root, lower, bones):
                 if not ob.name.startswith(side + " · "):
                     continue
                 if any(word in ob.name for word in ["裤缝", "长裤", "窄腿", "裤脚"]):
-                    flex(ob, skeleton.obj, (thigh, shin), knee.z, 0.17)
+                    flex(ob, skeleton.obj, (thigh, shin), knee.z, 0.17, hem=hem)
                 else:
                     ob.parent = boot
                     ob.location -= V((ankle.x, ankle.y, 0))
 
     def pose(f, t, skeleton, body, u, walk):
+        skeleton.move(f, "衣内 · 裤腰", waist + body, tail + body)
         for s, side, boot, hip, knee, ankle, theta, thigh, shin in items:
             pos, roll = walk_foot(t, mom, s, u, walk)
             angle = Euler((roll, 0, s * 0.125 - theta))
@@ -186,6 +206,38 @@ def legs(mom, root, lower, bones):
     return bind, pose
 
 
+def tuck_cuffs(outer, mom):
+    # The portrait uses short skin-coloured plugs for the pocket pose.
+    # Carry the folded fabric into the opening instead. The boy has separate
+    # articulated hands and ribbed inner cuffs that appear as he reaches out.
+    for ob in outer.children:
+        if ob.name.startswith("腕部 · "):
+            ob.hide_render = True
+            ob.hide_viewport = True
+        if not mom or not ob.name.startswith("袖子 · "):
+            continue
+        right = ob.name.startswith("袖子 · 右")
+        scale = 1.68 / 1506
+        me = ob.data
+        coords = np.empty((len(me.vertices), 3), dtype="f")
+        me.vertices.foreach_get("co", coords.ravel())
+        x, _, z = ((coords + np.array(ob.location)) / scale).T
+        y = 1518 - z
+        # Remove the printed sliver of skin on the turned edge as well.
+        pigment = me.attributes["Pigment"]
+        weights = np.empty(len(coords), dtype="f")
+        pigment.data.foreach_get("value", weights)
+        qx, qy = (334, 782) if right else (661, 767)
+        dist = np.hypot((x + 490 - qx) / 30, (y - qy) / 22)
+        weights *= soft((dist - 0.87) / 0.37)
+        pigment.data.foreach_set("value", weights)
+        tuck = soft((y - (748 if right else 735)) / (55 if right else 67))
+        coords[:, 0] += scale * (55 if right else -44) * tuck
+        coords[:, 1] += scale * (62 if right else 54) * tuck**2
+        me.vertices.foreach_set("co", coords.ravel())
+        me.update()
+
+
 def uncover_pockets(outer):
     # The jacket was photographed with hands in both pockets. Fade those
     # occluded texels into the actual navy fabric on the separate side panels.
@@ -202,7 +254,9 @@ def uncover_pockets(outer):
         w = np.empty(len(x), dtype="f")
         attr.data.foreach_get("value", w)
         if ob.name.startswith("袖子"):
-            w *= 1.0 - soft((y - 814) / 32)
+            # Deep shadows baked into the resting arm turn into black bands
+            # once the elbow moves. Let the quilted mesh cast its own shade.
+            w *= (1.0 - 0.86 * soft((y - 483) / 70)) * (1.0 - soft((y - 814) / 32))
         else:
             edge = soft((390 - x) / 54) + soft((x - 594) / 55)
             w *= 1 - soft((y - 570) / 200) * soft((969 - y) / 55) * edge
@@ -221,7 +275,6 @@ def arms(outer, root, bones, skin):
         bones[upper] = (shoulder, elbow)
         bones[lower] = (elbow, wrist)
         sleeve = find(outer.children, "袖子 · " + side)
-        old = find(outer.children, "腕部 · " + side)
         hand, gesture = handshape.rig(root, s, skin)
         # Sleeve volume extends slightly past the wrist. A rounded knit cuff
         # follows the forearm as the palm leaves the pocket.
@@ -252,13 +305,13 @@ def arms(outer, root, bones, skin):
             vert.co.y *= rib
         knit.data.update()
         hands.append(
-            (s, shoulder, elbow, wrist, upper, lower, sleeve, old, hand, gesture, cuff)
+            (s, shoulder, elbow, wrist, upper, lower, sleeve, hand, gesture, cuff)
         )
 
     def bind(skeleton):
         for s, shoulder, elbow, wrist, upper, lower, sleeve, *_ in hands:
             sleeve.parent = root
-            flex(sleeve, skeleton.obj, (upper, lower), elbow.z, 0.158)
+            flex(sleeve, skeleton.obj, (upper, lower), elbow.z, 0.235)
 
     def pose(f, t, skeleton, rotation, offset):
         lift = between(t, 11.68, 12.67, 24.21, 25.10)
@@ -300,7 +353,6 @@ def arms(outer, root, bones, skin):
             upper,
             lower,
             sleeve,
-            old,
             hand,
             gesture,
             cuff,
@@ -362,7 +414,6 @@ def arms(outer, root, bones, skin):
             sleeve_end = b - ((b - e).normalized() * 0.023 + axis * 0.030) * amount
             skeleton.move(f, lower, e, sleeve_end)
             sz = 0.0001 + 0.9999 * ease(amount, 0.015, 0.38)
-            kpose(old, f, scale=(max(0.0001, 1.0 - sz),) * 3)
             kpose(cuff, f, b, angles, (sz,) * 3)
             palm = b
             kpose(hand, f, palm, angles, (show_size * sz,) * 3)
@@ -377,6 +428,7 @@ def actor(mom, collection, skin, track=None, rehearse=False):
     hair = find(head.children, "B ·")
     outer = find(root.children, "C ·")
     lower = find(root.children, "D ·")
+    tuck_cuffs(outer, mom)
     if rehearse:
         face = lambda *args: None
     else:
@@ -432,6 +484,9 @@ def actor(mom, collection, skin, track=None, rehearse=False):
             face(f, t, blink, talk, smile, brow, x, z)
 
         pitch, bank, yaw = act.expression(f, t, None, react, mom, shift, tilt, lean)
+        from performance import eye_line
+
+        pitch, yaw = eye_line(t, mom, pitch, yaw)
         nod = 0.012 * sin(phase * 2 - 0.72) * walk + 0.032 * sin(
             (t - 25) * 7
         ) * between(t, 24.7, 25.1, 26.3, 27) * (not mom)

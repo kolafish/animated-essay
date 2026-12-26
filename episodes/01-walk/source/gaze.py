@@ -142,11 +142,11 @@ def iris(mat, mom):
         -1240,
         -1220,
         "角膜高光",
-        (-2.6, -2.4, 0),
+        (-3.0, -1.7, 0),
         [
-            (0, (1, 0.96, 0.90, 1)),
-            (1.40, (0.89, 0.92, 1, 0.88)),
-            (2.32, (0.64, 0.68, 0.89, 0)),
+            (0, (2.35, 2.26, 2.08, 1)),
+            (1.65, (1.60, 1.69, 1.78, 0.94)),
+            (2.65, (0.64, 0.68, 0.89, 0)),
         ],
     )
 
@@ -160,15 +160,14 @@ def iris(mat, mom):
         -532, -589, white.outputs["Vector"], brown.outputs[0], brown.outputs[1]
     )
     ball = blend(-298, -637, base, glint.outputs[0], glint.outputs[1])
-    if mom:
-        glint2 = circle(
-            -1240,
-            -1640,
-            "柔光",
-            (3.1, -1.5, 0),
-            [(0, (0.89, 0.85, 0.64, 0.82)), (1.75, (0.83, 0.8, 0.71, 0.0))],
-        )
-        ball = blend(-80, -820, ball, glint2.outputs[0], glint2.outputs[1])
+    glint2 = circle(
+        -1240,
+        -1640,
+        "柔光",
+        (3.2, 1.55, 0),
+        [(0, (1.08, 0.94, 0.72, 0.88)), (1.87, (0.83, 0.8, 0.71, 0.0))],
+    )
+    ball = blend(-80, -820, ball, glint2.outputs[0], glint2.outputs[1])
     if mom:
         # A warm iris rim and soft natural shadow from the upper eyelid.
         light = node("MapRange", -440, -1500)
@@ -194,12 +193,12 @@ def build(head, mom=False):
     }
     targets = [iris(m, mom) for m in mats]
 
-    def pose(f, x, z):
+    def pose(f, x, z, meet):
         for target in targets:
             target.default_value = (
-                (4.08 * x, -1.52 - 1.87 * z, 0)
+                ((4.08 + 3.45 * meet) * x, -1.52 - 1.87 * z + 1.65 * meet, 0)
                 if mom
-                else (1.05 + 6.24 * x, -0.35 - 2.1 * z, 0)
+                else (1.05 + (6.24 + 3.75 * meet) * x, -0.35 - 2.1 * z - 0.88 * meet, 0)
             )
             target.keyframe_insert(data_path="default_value", frame=f)
 

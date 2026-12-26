@@ -37,8 +37,8 @@ def build(master, aosen):
     cut.frame_start = 1
     cut.frame_end = FRAMES
     cut.render.fps = FPS
-    cut.render.resolution_x = 1280
-    cut.render.resolution_y = 720
+    cut.render.resolution_x = production.render.resolution_x
+    cut.render.resolution_y = production.render.resolution_y
     cut.render.resolution_percentage = 100
     cut.render.filepath = "//frames/edited/cut"
     cut.render.image_settings.file_format = "PNG"
@@ -71,6 +71,8 @@ def build(master, aosen):
     if aosen:
         guide.write(
             "轨道 4 为环境声，轨道 5 为妈妈对词，轨道 6 为双人对白。每条都包含环境声，每次只开启一条。\n\n"
+            "发布版 1920 × 1080。第 16–51 帧跟拍和第 482–507 帧掌心特写使用相邻姿势间的半帧。请用随附制作代码按 24 fps 导出。\n"
+            "第 13 帧先入对白，第 16 帧切回跑道。第 52–72 帧为手机推近。第 5 张卡片在拇指张开后出现。\n\n"
         )
         guide.write(
             "妈妈的表情可以在面部网格的形态键中调整。第 62 帧愣住，第 346 帧听孩子数落，第 383 帧犹豫，第 424 帧露出一点笑意。\n"

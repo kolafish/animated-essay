@@ -2,11 +2,11 @@
 
 ## 生活小剧场
 
-[第一集 · 又是被小孩哥数落的一天](episodes/01-walk/README.md)　冬天的奥森，妈妈和小孩哥边走边聊。小孩哥掰着手指，数起妈妈最近做的项目。45 秒，普通话双人对白，中文字幕。
+[第一集 · 又是被小孩哥数落的一天](episodes/01-walk/README.md)　冬天的奥森，妈妈和小孩哥边走边聊。小孩哥掰着手指，数起妈妈最近做的项目。45 秒，1920 × 1080，24 fps，普通话双人对白，中文字幕。
 
 [![冬天的奥森，母子在红色跑道上停步，小孩哥伸出第五根手指](episodes/01-walk/video/aosen-cover.jpg)](episodes/01-walk/README.md)
 
-[分镜与对白](episodes/01-walk/README.md#分镜与对白) · [鸟和草籽](episodes/01-walk/video/birds-comparison.jpg) · [母子表情](episodes/01-walk/video/expressions.jpg) · [拇指展开](episodes/01-walk/video/palm-comparison.jpg) · [乌鸦特写](episodes/01-walk/video/crow-comparison.jpg) · [中文字幕](episodes/01-walk/video/walk.srt)
+[分镜与对白](episodes/01-walk/README.md#分镜与对白) · [数到第五个项目](episodes/01-walk/video/counting.jpg) · [鸟和草籽](episodes/01-walk/video/birds-comparison.jpg) · [母子表情](episodes/01-walk/video/expressions.jpg) · [拇指展开](episodes/01-walk/video/palm-comparison.jpg) · [乌鸦特写](episodes/01-walk/video/crow-comparison.jpg) · [中文字幕](episodes/01-walk/video/walk.srt)
 
 ## 生成这支视频
 
@@ -16,7 +16,7 @@
 sh episodes/01-walk/rebuild.sh
 ```
 
-打开 `episodes/01-walk/video/aosen-quick.mp4` 就能看完整的 45 秒。脚本将仓库里的无字动画、13 句对白、环境声、字幕和插图合在一起，检查音画同步、[手机推近](episodes/01-walk/video/phone-focus.jpg)和手部慢镜头。首次运行需要下载 Python 依赖。无需 Blender、配音账号或私人截图。
+打开 `episodes/01-walk/video/aosen-quick.mp4` 就能看完整的 45 秒。脚本将仓库里的无字动画、13 句对白、环境声、字幕和插图合在一起，检查音画同步、响度、[手机推近](episodes/01-walk/video/phone-focus.jpg)、五张项目卡片和手部慢镜头。首次运行需要下载 Python 依赖。无需 Blender、配音账号或私人截图。
 
 要改三维表演，可在新下载的仓库里运行 `sh episodes/01-walk/rebuild.sh full`。它会从人物模型和场景代码生成 Blender 工程、逐帧渲染，并输出 `episodes/01-walk/video/aosen-dubbed.mp4`。也可以[先试渲一个镜头](episodes/01-walk/README.md#从源码重建)。
 

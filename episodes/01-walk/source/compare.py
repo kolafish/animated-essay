@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import skia as sk
-from captions import font, paint
+from captions import caption_text, font, paint
 from timeline import CUES, FPS, HAND_FRAMES
 
 EP = Path(__file__).resolve().parents[1]
@@ -44,11 +44,13 @@ def frame(paths, filename, left, f):
     c.clear(sk.ColorWHITE)
     for i, path in enumerate(paths):
         shot = sk.Image.open(str(path / filename))
-        if not shot or shot.dimensions() != sk.ISize(1280, 720):
-            raise ValueError(f"需要 1280 × 720 的源帧  {path / filename}")
+        if not shot or shot.width() * 9 != shot.height() * 16:
+            raise ValueError(f"需要 16:9 的源帧  {path / filename}")
         c.drawImageRect(
             shot,
-            sk.Rect.MakeXYWH(left, 0, 720, 720),
+            sk.Rect.MakeXYWH(
+                left * shot.height() / 720, 0, shot.height(), shot.height()
+            ),
             sk.Rect.MakeXYWH(i * 720, 0, 720, 720),
         )
     c.drawRect(sk.Rect.MakeXYWH(718, 0, 4, 720), paint("FCF7EE"))
@@ -56,7 +58,7 @@ def frame(paths, filename, left, f):
     c.drawString("调整前", 45, 777, font(30), paint("D6DCE2"))
     c.drawString("调整后", 1305, 777, font(30), paint("FFC85F"))
     t = (f - 1) / FPS
-    words = next((line for a, b, _, line in CUES if a <= t < b), "")
+    words = next((caption_text(line) for a, b, _, line in CUES if a <= t < b), "")
     if f in HAND_FRAMES:
         words = "第五根手指"
     face = font(36)
@@ -68,11 +70,49 @@ def frame(paths, filename, left, f):
     )
 
 
+def portraits(paths, output):
+    """Use the same normalized region even if render resolution has changed."""
+    shots = [
+        (111, 402, 240, 282),
+        (385, 530, 324, 434),
+        (310, 742, 295, 402),
+        (516, 570, 286, 358),
+    ]
+    args = ["ffmpeg", "-nostdin", "-v", "error", "-y"]
+    filters = []
+    for row, folder in enumerate(paths):
+        for k, (f, x, y, side) in enumerate(shots):
+            args.extend(["-i", folder / f"f{f:04}.png"])
+            indexes = row * len(shots) + k
+            filters.append(
+                f"[{indexes}:v]crop=iw*{side}/1280:ih*{side}/720:"
+                f"iw*{x - side / 2}/1280:ih*{y - side / 2}/720,"
+                f"scale=358:358:flags=lanczos,setsar=1,pad=360:360:0:0:white[t{indexes}]"
+            )
+    filters.append("".join(f"[t{i}]" for i in range(8)) + "xstack=inputs=8:grid=4x2")
+    subprocess.run(
+        [
+            *args,
+            "-filter_complex",
+            ";".join(filters),
+            "-frames:v",
+            "1",
+            "-q:v",
+            "2",
+            "-pix_fmt",
+            "yuvj444p",
+            output,
+        ],
+        check=True,
+    )
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("before", type=Path, help="前一版 f####.png 和 g####.png 所在目录")
     cli.add_argument("--after", type=Path, default=EP / "frames/aosen")
     cli.add_argument("--output", type=Path, default=EP / "video/acting-comparison.mp4")
+    cli.add_argument("--portraits", type=Path, help="另存上下两排表情对照 JPG")
     args = cli.parse_args()
     args.output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
@@ -114,6 +154,8 @@ def main():
             dest,
         ]
         paths = args.before, args.after
+        if args.portraits:
+            portraits(paths, args.portraits)
         with subprocess.Popen(command, stdin=subprocess.PIPE) as movie:
             for a, b, x in SHOTS:
                 for f in range(a, b + 1):

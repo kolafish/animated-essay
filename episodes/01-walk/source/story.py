@@ -12,9 +12,10 @@ from mathutils import Vector as V
 from studio import mat
 from timeline import (
     FRAMES,
-    HAND_FRAMES,
     HAND_IN,
     HAND_OUT,
+    SIZE,
+    SUBFRAMES,
     TITLE,
     render_ranges,
 )
@@ -109,23 +110,17 @@ def lens(t):
         return shot(0.36, 2.15, 1.4, -0.44, 1.415, 64)
     if t < 11.75:
         return shot(0.31, 3.70 - 0.07 * (t - 8.75), 1.35, 0, 1.255, 58)
-    if t < 15.67:
-        return shot(0.62, 2.85 - 0.069 * (t - 11.75), 1.20, 0.644, 1.092, 58)
-    if t < 17:
-        return shot(0.675, 1.57, 1.47, 0.574, 0.890, 71, -0.29)
-    if t < 18.75:
-        return shot(1.15, 2.98, 1.21, 0.61, 1.098, 57)
-    if t < 21.25:
-        return shot(-0.46, 4.01, 1.31, 0.255, 1.19, 55)
     if t < 24.58:
-        a = acting.ease(t, 21.25, 24.58)
+        # A single move holds the pointing hand and the face together,
+        # leaving a clean column on camera right for the running count.
+        a = acting.ease(t, 11.75, 24.58)
         return shot(
-            0.84 - 0.61 * a,
-            2.92 - 0.11 * a,
-            1.22 + 0.12 * a,
-            0.61,
-            1.09 + 0.013 * a,
-            57,
+            0.84 - 0.36 * a,
+            2.80 - 0.16 * a,
+            1.21 + 0.04 * a,
+            0.79,
+            1.092 + 0.016 * a,
+            59,
         )
     if t < 27.5:
         return shot(-0.61, 1.99, 1.49, 0.43, 1.185, 64)
@@ -156,8 +151,8 @@ def lens(t):
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--test", nargs="+", type=int)
-    cli.add_argument("--width", type=int, default=1280)
-    cli.add_argument("--samples", type=int, default=3)
+    cli.add_argument("--width", type=int, default=SIZE[0])
+    cli.add_argument("--samples", type=int, default=4)
     cli.add_argument("--span", nargs=2, type=int, action="append")
     cli.add_argument("--render", action="store_true")
     cli.add_argument("--clip", nargs=2, type=int)
@@ -211,9 +206,8 @@ def main():
         for start, end in args.span or [(1, FRAMES)]:
             if not 1 <= start <= end <= FRAMES:
                 raise ValueError("Invalid inclusive frame range")
-            # The macro has real 24 fps subframes from the animated rig,
-            # including the focus and wrist, with more samples for defocus.
-            last = HAND_FRAMES[-1]
+            # Sample both the tracking camera and the wrist in Blender,
+            # never interpolating across an edit.
             for frames, minimum in render_ranges():
                 a, b = max(frames[0], start), min(frames[-1], end)
                 if b < a:
@@ -225,8 +219,8 @@ def main():
                 s.cycles.use_denoising = True
                 s.render.filepath = str(folder / "f")
                 bpy.ops.render.render(animation=True)
-                if a in HAND_FRAMES:
-                    for f in range(a, min(b + 1, last)):
+                for f in range(a, b + 1):
+                    if f in SUBFRAMES:
                         path = folder / f"g{f:04d}.png"
                         if not s.render.use_overwrite and path.exists():
                             continue

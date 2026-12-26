@@ -1,13 +1,14 @@
 """Offline checks for the delivered picture, spoken lines and hand insert."""
 
 import json
+import re
 import subprocess
 import wave
 from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
-from timeline import CUES, FPS, FRAMES, HAND_FRAMES, SECONDS
+from timeline import CUES, FPS, FRAMES, HAND_FRAMES, SECONDS, SIZE, TRACK_FRAMES
 
 EP = Path(__file__).resolve().parents[1]
 MOVIE = EP / "video/aosen-dubbed.mp4"
@@ -27,7 +28,7 @@ def check_streams(movie=MOVIE):
     streams = {r["codec_type"]: r for r in json.loads(result)["streams"]}
     v, a = streams["video"], streams["audio"]
     if (
-        (v["width"], v["height"]) != (1280, 720)
+        (v["width"], v["height"]) != SIZE
         or int(v["nb_frames"]) != FRAMES * 2
         or v["avg_frame_rate"] != f"{FPS * 2}/1"
         or a["channels"] != 2
@@ -57,12 +58,14 @@ def check_dialogue(movie=MOVIE):
     print(f"{len(CUES)} 句音频与混音对齐，每句均有口型")
 
 
-def check_phone(movie=MOVIE):
-    """Catch accidental reuse of a pre-zoom picture stream with updated audio."""
+def check_graphics(movie=MOVIE):
+    """Catch an old picture stream being reused after a timing or art edit."""
     import skia as sk
 
-    for f in (55, 60, 68):
-        layer = sk.Image.open(str(EP / f"layers/phone-{f:03}.png"))
+    rows = json.loads((EP / "layers/strips.json").read_text(encoding="utf8"))
+    for f in (55, 60, 68, 174, 209, 244, 274, 510, 532):
+        (row,) = [r for r in rows if r["channel"] == 2 and r["first"] <= f < r["end"]]
+        layer = sk.Image.open(str(EP / "layers" / row["file"]))
         rgba = layer.toarray(colorType=sk.ColorType.kRGBA_8888_ColorType)
         solid = rgba[:, :, 3] == 255
         raw = decode(
@@ -79,11 +82,69 @@ def check_phone(movie=MOVIE):
             "-f",
             "rawvideo",
         )
-        rgb = np.frombuffer(raw, np.uint8).reshape(720, 1280, 3)
+        rgb = np.frombuffer(raw, np.uint8).reshape(SIZE[1], SIZE[0], 3)
         diff = np.abs(rgb[solid].astype(float) - rgba[solid, :3])
         if not diff.size or diff.mean() > 8:
-            raise ValueError(f"手机镜头与第 {f} 帧图层不一致")
-    print("整屏、推近和海马卷卷特写均与图层一致")
+            raise ValueError(f"成片与第 {f} 帧图层不一致")
+    print("手机推近、五张项目卡片和片名均与图层一致")
+
+
+def check_loudness(movie=MOVIE):
+    result = subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-nostats",
+            "-i",
+            movie,
+            "-vn",
+            "-af",
+            "ebur128=peak=true:framelog=verbose",
+            "-f",
+            "null",
+            "-",
+        ],
+        stderr=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    # Keep the same EBU R128 measurement as the production checklist.
+    values = dict(
+        re.findall(r"^\s*(I|LRA|Peak):\s*([-+.\d]+)", result.stderr, re.MULTILINE)
+    )
+    if not {"I", "LRA", "Peak"} <= values.keys():
+        raise ValueError("无法从 FFmpeg 结果读取 EBU R128 响度数据")
+    level, peak = float(values["I"]), float(values["Peak"])
+    print(f"成片 {level:.1f} LUFS，真峰 {peak:.1f} dBTP，LRA {values['LRA']} LU")
+    if not (-16 <= level <= -14 and peak <= -1):
+        print("请复听发布版并检查响度与真峰余量")
+
+
+def check_tracking(movie=MOVIE):
+    count = 2 * len(TRACK_FRAMES)
+    data = decode(
+        "-ss",
+        str((TRACK_FRAMES.start - 1) / FPS),
+        "-i",
+        movie,
+        "-frames:v",
+        str(count),
+        "-vf",
+        "scale=320:180",
+        "-pix_fmt",
+        "gray",
+        "-f",
+        "rawvideo",
+    )
+    frames = np.frombuffer(data, np.uint8).reshape(count, 180, 320)
+    # Test scenery rather than the child's gestures or subtitle changes.
+    step = np.abs(np.diff(frames[:-1, :128, :78].astype(float), axis=0)).mean(
+        axis=(1, 2)
+    )
+    if np.count_nonzero(step[::2] > 0.12) < len(TRACK_FRAMES) - 3:
+        raise ValueError("请检查开场跟拍的 24 fps 中间帧")
+    print("开场跟拍的背景连续移动")
 
 
 def check_hand(movie=MOVIE):
@@ -137,6 +198,8 @@ def check_archive():
 if __name__ == "__main__":
     check_streams()
     check_dialogue()
-    check_phone()
+    check_graphics()
+    check_loudness()
+    check_tracking()
     check_hand()
     check_archive()

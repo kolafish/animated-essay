@@ -18,6 +18,40 @@ def bell(x):
     return np.exp(-x * x)
 
 
+def _complexion(mesh, mom, pos):
+    """Feather the baked shadows into the local skin tone in portrait space.
+
+    The colour stays pinned to the mesh as the cheeks move. Leave the original
+    lashes, brow hairs, nostrils and vermilion visible through the wash.
+    """
+    x, d, y = pos.T
+    u = x - (503 if mom else 487.5)
+    v = y - (198 if mom else 223) - 0.09 * u
+    s = 1.0 if mom else 1.22
+    r = abs(u + 0.085 * v) / s
+    h = v / s
+    cheek = bell((r - 51) / 25) * bell((h - 37) / 19)
+    lower_lid = bell((r - 42) / 25) * bell((h - 15) / 7)
+    fold = bell((r - 31 - 0.39 * (h - 52)) / 13) * bell((h - 62) / 23)
+    jaw = ramp(67, 102, h) * ramp(13, 40, r) + ramp(92, 117, h)
+    wash = np.maximum(0.36 + 0.42 * lower_lid, 0.40 + 0.37 * fold)
+    wash = np.maximum(wash, 0.51 * ramp(58, 80, r) + 0.19 * cheek)
+    wash = np.maximum(wash, 0.69 * np.minimum(1, jaw))
+    if not mom:
+        # The little red marks above the brow are in the reference albedo.
+        wash = np.maximum(wash, 0.96 * ramp(-34, -47, h) * ramp(48, 25, r))
+    orbit = ramp(13, 7, h) * ramp(-40, -26, h) * ramp(8, 20, r) * ramp(80, 65, r)
+    nose = ramp(34, 17, r) * ramp(-12, 13, h) * ramp(68, 58, h)
+    mouth = ramp(42 if mom else 35, 30 if mom else 24, r) * ramp(19, 8, abs(h - 78))
+    wash *= (1 - orbit) * (1 - 0.80 * nose) * (1 - mouth)
+    wash *= ramp(-13, -88, d) * ramp(-105, -70, h)
+    base = np.array([0.93, 0.49, 0.36] if mom else [0.88, 0.43, 0.27])
+    tint = base + cheek[:, None] * np.array([0.081, -0.065, -0.026])
+    glaze = mesh.color_attributes.new("柔肤", "FLOAT_COLOR", "POINT")
+    rgba = np.asarray(np.column_stack((tint, wash)), dtype="f")
+    glaze.data.foreach_set("color", rgba.ravel())
+
+
 def _enamel(mesh, row, region, offset, mom):
     """Shade four curved rows of mouth lining, exposing teeth on open vowels."""
     nv = len(mesh.loops)
@@ -318,6 +352,7 @@ def build(mom, head):
         if mom:
             keys.extend(enumerate(eyes[4:], 10))
         if obj.name.startswith("Portrait"):
+            _complexion(mesh, mom, pos)
             visible, lips = _mouth(obj, mom, pos)
             keys.extend(enumerate(lips, 4))
         neutral(mom, pos)
@@ -345,7 +380,17 @@ def build(mom, head):
         talk = min(1.0, max(0.0, talk))
         blink = min(1.0, max(0.0, blink * 1.3))
         # Match rounded vowels and bilabial closures to the dialogue.
-        from performance import articulation
+        from performance import articulation, contact
+
+        # Let the eyes arrive two frames before the head. Hold through
+        # the question and release the gaze before looking down.
+        meet = float(contact(t + 0.12))
+        x += meet * ((1.0 if mom else -1.0) - x)
+        z += meet * ((-0.74 if mom else 0.88) - z)
+        if not mom and 39.0 <= t < 40.0:
+            # Replace the old quick blink at 39.12. Wait for the solo cut,
+            # close in disbelief, then open again before the hand insert.
+            blink = float(ramp(39.33, 39.61, t) * ramp(39.92, 39.64, t))
 
         talk, rounding = articulation(mom, t, talk)
         if mom:
@@ -378,7 +423,7 @@ def build(mom, head):
                 shape.value = float(value)
                 shape.keyframe_insert(data_path="value", frame=f)
         if look is not None:
-            look(f, x, z)
+            look(f, x, z, meet)
         close_lids(f, blink)
         visible.default_value = float(
             (0.18 if 3.1 < t < 5.57 else 1.0) * ramp(0.19, 0.80, talk)

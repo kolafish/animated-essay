@@ -21,10 +21,10 @@ SHOTS = (
     (6, "怎么知道的"),
     (8.75, "又偷看手机"),
     (11.75, "你看啊"),
-    (15.67, "第二个"),
-    (17, "回忆录"),
-    (18.75, "第三个"),
-    (21.25, "第四个"),
+    (13.1, "第一个 · Pawtale"),
+    (16, "第二个 · 老余口述"),
+    (19.1, "第三个 · Life Mem"),
+    (21.45, "第四个 · 海马卷卷"),
     (24.58, "坚持一下"),
     (27.5, "半途而废"),
     (30, "乌鸦"),
@@ -218,6 +218,16 @@ def set_scene(frames, width, samples, cast=None, camera=view):
     s.view_settings.view_transform = "Khronos PBR Neutral"
     s.render.filepath = "//frames/f"
     park.build()
+    # Park furniture stays in all earlier shots. Reserve the final title area.
+    if cast is not None:
+        fixtures = bpy.data.objects["奥森 · 路牌与路灯"]
+        for f, hidden in (
+            (1, False),
+            (round(TITLE * FPS), False),
+            (round(TITLE * FPS) + 1, True),
+        ):
+            fixtures.hide_render = hidden
+            key(fixtures, "hide_render", f)
 
     def collection(name):
         c = bpy.data.collections.new(name)
@@ -298,6 +308,10 @@ def set_scene(frames, width, samples, cast=None, camera=view):
             )
             if t < 1.25:
                 forage_focus(cam.data)
+            elif t >= TITLE:
+                dof.use_dof = True
+                dof.aperture_fstop = 1.8
+                dof.focus_distance = (target - eye).length - 0.07
             key(dof, "use_dof", f)
             key(dof, "aperture_fstop", f)
             key(dof, "focus_distance", f)

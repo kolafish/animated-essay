@@ -1,4 +1,4 @@
-"""Compose 12 fps dialogue and the 24 fps close-up. Later dubs can reuse the video stream."""
+"""Compose held poses, 24 fps tracking and the thumb close-up. Later dubs can reuse the video stream."""
 
 import argparse
 import json
@@ -9,11 +9,10 @@ from pathlib import Path
 
 import captions
 import skia as sk
-from timeline import FPS, FRAMES, HAND_FRAMES
+from timeline import FPS, FRAMES, SIZE, SUBFRAMES
 
 EP = Path(__file__).resolve().parents[1]
 VIDEO = EP / "video"
-SIZE = (1280, 720)
 
 
 @lru_cache(maxsize=1)
@@ -57,7 +56,8 @@ def stream(path, f):
 
 
 def wait_for_frame(path, f):
-    deadline = time.monotonic() + 120
+    # Each shot's half frames arrive after its full frame pass finishes.
+    deadline = time.monotonic() + 900
     while time.monotonic() < deadline:
         if path.is_file() and path.stat().st_size > 32:
             with path.open("rb") as image:
@@ -93,7 +93,9 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
         if not wait:
             spans = [("f", range(first, last + 1))]
             if aosen:
-                spans.append(("g", [f for f in HAND_FRAMES[:-1] if first <= f <= last]))
+                spans.append(
+                    ("g", [f for f in sorted(SUBFRAMES) if first <= f <= last])
+                )
             for prefix, frames in spans:
                 for f in frames:
                     p = shots / f"{prefix}{f:04d}.png"
@@ -112,7 +114,7 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
             "-pix_fmt",
             "rgba",
             "-s",
-            "1280x720",
+            f"{SIZE[0]}x{SIZE[1]}",
             "-r",
             str(2 * FPS),
             "-i",
@@ -125,7 +127,7 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
     if copy:
         args += ["-c:v", "copy"]
     else:
-        denoise = "hqdn3d=2:1.5:1.8:1.3," if aosen else ""
+        denoise = "hqdn3d=1:0.75:0.9:0.65," if aosen else ""
         args += [
             "-vf",
             denoise + "fps=24,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
@@ -173,7 +175,7 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
                     print("Frames", f, flush=True)
                 frame = stream(path, f)
                 enc.stdin.write(frame)
-                if aosen and f in HAND_FRAMES[:-1]:
+                if aosen and f in SUBFRAMES:
                     sub = shots / f"g{f:04d}.png"
                     if wait:
                         wait_for_frame(sub, f)

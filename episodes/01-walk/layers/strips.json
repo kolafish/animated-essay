@@ -2,8 +2,8 @@
   {
     "name": "海马卷卷是什么？",
     "file": "line-01.png",
-    "first": 27,
-    "end": 53,
+    "first": 13,
+    "end": 39,
     "channel": 3
   },
   {
@@ -21,17 +21,73 @@
     "channel": 3
   },
   {
-    "name": "你看啊，",
+    "name": "你看啊",
     "file": "line-04.png",
     "first": 145,
     "end": 157,
     "channel": 3
   },
   {
-    "name": "一开始是那个写小说的网站，",
+    "name": "一开始是那个写小说的网站",
     "file": "line-05.png",
     "first": 159,
     "end": 191,
+    "channel": 3
+  },
+  {
+    "name": "然后是写回忆录的小程序",
+    "file": "line-06.png",
+    "first": 193,
+    "end": 227,
+    "channel": 3
+  },
+  {
+    "name": "然后又是 Life Mem",
+    "file": "line-07.png",
+    "first": 231,
+    "end": 255,
+    "channel": 3
+  },
+  {
+    "name": "今天又冒出来一个海马卷卷",
+    "file": "line-08.png",
+    "first": 259,
+    "end": 294,
+    "channel": 3
+  },
+  {
+    "name": "你能不能坚持一下啊？",
+    "file": "line-09.png",
+    "first": 300,
+    "end": 328,
+    "channel": 3
+  },
+  {
+    "name": "不要这么半途而废",
+    "file": "line-10.png",
+    "first": 331,
+    "end": 361,
+    "channel": 3
+  },
+  {
+    "name": "其实……",
+    "file": "line-11.png",
+    "first": 388,
+    "end": 399,
+    "channel": 3
+  },
+  {
+    "name": "还有一个更新的呢",
+    "file": "line-12.png",
+    "first": 404,
+    "end": 429,
+    "channel": 3
+  },
+  {
+    "name": "我开始做一个视频版的生活小剧场了",
+    "file": "line-13.png",
+    "first": 433,
+    "end": 472,
     "channel": 3
   },
   {
@@ -59,29 +115,29 @@
     "name": "Pawtale",
     "file": "item1-162.png",
     "first": 162,
-    "end": 189,
+    "end": 163,
     "channel": 2
   },
   {
     "name": "Pawtale",
-    "file": "item1-189.png",
-    "first": 189,
-    "end": 190,
-    "channel": 2
-  },
-  {
-    "name": "Pawtale",
-    "file": "item1-190.png",
-    "first": 190,
+    "file": "item1-163.png",
+    "first": 163,
     "end": 191,
     "channel": 2
   },
   {
-    "name": "然后是写回忆录的小程序，",
-    "file": "line-06.png",
-    "first": 193,
-    "end": 227,
-    "channel": 3
+    "name": "Pawtale",
+    "file": "item1-191.png",
+    "first": 191,
+    "end": 192,
+    "channel": 2
+  },
+  {
+    "name": "Pawtale",
+    "file": "item1-192.png",
+    "first": 192,
+    "end": 193,
+    "channel": 2
   },
   {
     "name": "老余口述",
@@ -115,29 +171,36 @@
     "name": "老余口述",
     "file": "item2-197.png",
     "first": 197,
-    "end": 225,
+    "end": 198,
     "channel": 2
   },
   {
     "name": "老余口述",
-    "file": "item2-225.png",
-    "first": 225,
-    "end": 226,
+    "file": "item2-198.png",
+    "first": 198,
+    "end": 228,
     "channel": 2
   },
   {
     "name": "老余口述",
-    "file": "item2-226.png",
-    "first": 226,
-    "end": 227,
+    "file": "item2-228.png",
+    "first": 228,
+    "end": 229,
     "channel": 2
   },
   {
-    "name": "然后又是 Life Mem，",
-    "file": "line-07.png",
-    "first": 231,
-    "end": 255,
-    "channel": 3
+    "name": "老余口述",
+    "file": "item2-229.png",
+    "first": 229,
+    "end": 230,
+    "channel": 2
+  },
+  {
+    "name": "老余口述",
+    "file": "item2-230.png",
+    "first": 230,
+    "end": 231,
+    "channel": 2
   },
   {
     "name": "Life Mem",
@@ -164,29 +227,36 @@
     "name": "Life Mem",
     "file": "item3-234.png",
     "first": 234,
-    "end": 253,
+    "end": 235,
     "channel": 2
   },
   {
     "name": "Life Mem",
-    "file": "item3-253.png",
-    "first": 253,
-    "end": 254,
+    "file": "item3-235.png",
+    "first": 235,
+    "end": 256,
     "channel": 2
   },
   {
     "name": "Life Mem",
-    "file": "item3-254.png",
-    "first": 254,
-    "end": 255,
+    "file": "item3-256.png",
+    "first": 256,
+    "end": 257,
     "channel": 2
   },
   {
-    "name": "今天又冒出来一个海马卷卷。",
-    "file": "line-08.png",
-    "first": 259,
-    "end": 294,
-    "channel": 3
+    "name": "Life Mem",
+    "file": "item3-257.png",
+    "first": 257,
+    "end": 258,
+    "channel": 2
+  },
+  {
+    "name": "Life Mem",
+    "file": "item3-258.png",
+    "first": 258,
+    "end": 259,
+    "channel": 2
   },
   {
     "name": "海马卷卷",
@@ -220,57 +290,78 @@
     "name": "海马卷卷",
     "file": "item4-263.png",
     "first": 263,
-    "end": 292,
-    "channel": 2
-  },
-  {
-    "name": "海马卷卷",
-    "file": "item4-292.png",
-    "first": 292,
-    "end": 293,
-    "channel": 2
-  },
-  {
-    "name": "海马卷卷",
-    "file": "item4-293.png",
-    "first": 293,
     "end": 294,
     "channel": 2
   },
   {
-    "name": "你能不能坚持一下啊？",
-    "file": "line-09.png",
-    "first": 300,
-    "end": 328,
-    "channel": 3
+    "name": "海马卷卷",
+    "file": "item4-294.png",
+    "first": 294,
+    "end": 295,
+    "channel": 2
   },
   {
-    "name": "不要这么半途而废。",
-    "file": "line-10.png",
-    "first": 331,
-    "end": 361,
-    "channel": 3
+    "name": "海马卷卷",
+    "file": "item4-295.png",
+    "first": 295,
+    "end": 296,
+    "channel": 2
   },
   {
-    "name": "其实……",
-    "file": "line-11.png",
-    "first": 388,
-    "end": 399,
-    "channel": 3
+    "name": "生活小剧场",
+    "file": "item5-502.png",
+    "first": 502,
+    "end": 503,
+    "channel": 2
   },
   {
-    "name": "还有一个更新的呢。",
-    "file": "line-12.png",
-    "first": 404,
-    "end": 429,
-    "channel": 3
+    "name": "生活小剧场",
+    "file": "item5-503.png",
+    "first": 503,
+    "end": 504,
+    "channel": 2
   },
   {
-    "name": "我开始做一个视频版的生活小剧场了。",
-    "file": "line-13.png",
-    "first": 433,
-    "end": 472,
-    "channel": 3
+    "name": "生活小剧场",
+    "file": "item5-504.png",
+    "first": 504,
+    "end": 505,
+    "channel": 2
+  },
+  {
+    "name": "生活小剧场",
+    "file": "item5-505.png",
+    "first": 505,
+    "end": 506,
+    "channel": 2
+  },
+  {
+    "name": "生活小剧场",
+    "file": "item5-506.png",
+    "first": 506,
+    "end": 507,
+    "channel": 2
+  },
+  {
+    "name": "生活小剧场",
+    "file": "item5-507.png",
+    "first": 507,
+    "end": 516,
+    "channel": 2
+  },
+  {
+    "name": "生活小剧场",
+    "file": "item5-516.png",
+    "first": 516,
+    "end": 517,
+    "channel": 2
+  },
+  {
+    "name": "生活小剧场",
+    "file": "item5-517.png",
+    "first": 517,
+    "end": 518,
+    "channel": 2
   },
   {
     "name": "手机 · 海马卷卷",

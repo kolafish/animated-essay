@@ -9,14 +9,18 @@ from timeline import CUES, SECONDS
 from timeline import TITLE as TITLE_TIME
 
 EPISODE = Path(__file__).resolve().parents[1]
-REFERENCE = EPISODE.parents[1] / "assets" / "references" / "ep01"
+REFERENCE = EPISODE / "plates"
 # Both the zoom and the fourth finger use only the privacy-masked plate.
 PHONE = EPISODE / "plates" / "phone-safe.png"
-INSERT_SOURCES = (PHONE, REFERENCE / "pawtale.png", REFERENCE / "laoyu-menu.jpg")
+INSERT_SOURCES = (PHONE, REFERENCE / "pawtale-safe.png", REFERENCE / "laoyu-safe.png")
 TITLE = ("又是被小孩哥", "数落的一天")
 CREAM, GOLD, INK = "FFFAE9", "FFC151", "372322"
 SAMPLE = sk.SamplingOptions(sk.CubicResampler.Mitchell())
 rect = sk.Rect.MakeXYWH
+
+
+def caption_text(line):
+    return line.rstrip("，。")
 
 
 def export_srt(filename=EPISODE / "video" / "walk.srt"):
@@ -29,7 +33,7 @@ def export_srt(filename=EPISODE / "video" / "walk.srt"):
     filename.parent.mkdir(exist_ok=True, parents=True)
     filename.write_text(
         "\n".join(
-            f"{i}\n{stamp(start)} --> {stamp(end)}\n{dialogue}\n"
+            f"{i}\n{stamp(start)} --> {stamp(end)}\n{caption_text(dialogue)}\n"
             for i, (start, end, _, dialogue) in enumerate(CUES, 1)
         ),
         encoding="utf-8",
@@ -152,62 +156,119 @@ def focus(canvas, t):
     canvas.restore()
 
 
-def icon(canvas, bitmap, region, dst, radius, stroke=4):
-    frame = sk.RRect.MakeRectXY(dst, radius, radius)
-    canvas.save()
-    canvas.translate(0, 5)
-    canvas.drawRRect(frame, paint("25191C", alpha=0.44, blur=7))
-    canvas.restore()
-    canvas.save()
-    canvas.clipRRect(frame, doAntiAlias=True)
-    canvas.drawImageRect(bitmap, region, dst, SAMPLE)
-    canvas.restore()
-    canvas.drawRRect(frame, paint(CREAM, stroke))
+PROJECTS = ("Pawtale", "老余口述", "Life Mem", "海马卷卷", "生活小剧场")
+CARD_TIMES = tuple(start for start, *_ in CUES[4:8]) + (41.72,)
+CARD_OUT = 24.55
+FIFTH_OUT = 43.08
 
 
-def project(canvas, t, index, start, end):
-    # A small pop of the current app on each successive finger.
-    a = t - start
-    show = ease(a / 0.13) * ease((end - t) / 0.13)
-    if show <= 0:
-        return
-    canvas.saveLayerAlpha(rect(940, 52, 309, 297), round(255 * show))
-    canvas.translate(1088, 178 + 14 * (1 - ease(a / 0.18)))
-    s = 0.76 + 0.30 * ease(a / 0.16) - 0.06 * ease((a - 0.16) / 0.13)
-    canvas.scale(s, s)
+def badge(c, index):
+    """Use one tile size for original artwork and drawn book and clapper badges."""
+    tile = rect(-29, -29, 58, 58)
+    border = sk.RRect.MakeRectXY(tile, 14, 14)
+    c.drawRRect(border, paint("FFFFFF"))
+    c.save()
+    c.clipRRect(border, doAntiAlias=True)
     if index == 0:
-        icon(
-            canvas,
-            image(REFERENCE / "pawtale.png"),
-            rect(12, 138, 272, 101),
-            rect(-117, -43, 234, 87),
-            23,
-        )
+        c.drawImageRect(image(INSERT_SOURCES[1]), rect(7, 2, 50, 50), tile, SAMPLE)
     elif index == 1:
-        icon(
-            canvas,
-            image(REFERENCE / "laoyu-menu.jpg"),
-            rect(751, 996, 140, 140),
-            rect(-64, -74, 128, 128),
-            64,
-        )
-        lettering(canvas, "老余口述", font(28), CREAM, 95, 4)
+        c.drawImageRect(image(INSERT_SOURCES[2]), rect(18, 14, 106, 106), tile, SAMPLE)
+    elif index == 3:
+        c.drawImageRect(image(PHONE), rect(679, 1852, 196, 196), tile, SAMPLE)
     elif index == 2:
-        canvas.rotate(-6)
-        lettering(canvas, "Life Mem", font(52, "Bradley Hand"), CREAM, 15, 6)
-        line = sk.Path().moveTo(-89, 35).quadTo(-2, 24, 93, 35)
-        canvas.drawPath(line, paint(INK, 8))
-        canvas.drawPath(line, paint(GOLD, 4))
-    else:
-        icon(
-            canvas,
-            image(PHONE),
-            rect(680, 1853, 194, 194),
-            rect(-64, -74, 128, 128),
-            27,
+        c.drawRRect(border, paint("377772"))
+        for side in (-1, 1):
+            p = sk.Path().moveTo(side * 1.4, -10)
+            p.quadTo(side * 10, -16, side * 20, -14).lineTo(side * 20, 12)
+            p.quadTo(side * 11, 10, side * 1.4, 16).close()
+            c.drawPath(p, paint(CREAM))
+        c.drawPath(
+            sk.Path()
+            .moveTo(8, -14)
+            .lineTo(8, -1)
+            .lineTo(11, -4)
+            .lineTo(14, -2)
+            .lineTo(14, -15)
+            .close(),
+            paint(GOLD),
         )
-        lettering(canvas, "海马卷卷", font(28), CREAM, 95, 4)
-    canvas.restore()
+    else:
+        c.drawRRect(border, paint("C65132"))
+        c.drawRoundRect(rect(-18, -5, 36, 24), 4, 4, paint(CREAM))
+        c.drawPath(
+            sk.Path().moveTo(-4, 0).lineTo(7, 7).lineTo(-4, 14).close(), paint("C65132")
+        )
+        c.rotate(-12)
+        c.drawRoundRect(rect(-18, -17, 36, 9), 2, 2, paint(CREAM))
+        for x in (-10, 2, 14):
+            c.drawLine(x - 4, -9, x, -16, paint("C65132", 3))
+    c.restore()
+    c.drawRRect(border, paint(INK, 1.3, 0.22))
+
+
+def card(c, index, x, y, scale, opacity, highlight):
+    if opacity <= 0:
+        return
+    c.save()
+    c.translate(x, y)
+    c.scale(scale, scale)
+    c.saveLayerAlpha(rect(-206, -63, 412, 136), round(255 * opacity))
+    c.drawRoundRect(
+        rect(-178, -36, 356, 84), 26, 26, paint("321B17", alpha=0.29, blur=6)
+    )
+    c.drawRoundRect(rect(-178, -37, 356, 82), 24, 24, paint(INK))
+    c.drawRoundRect(rect(-178, -42, 356, 84), 24, 24, paint("FFF8E9"))
+    c.drawRoundRect(rect(-178, -42, 356, 84), 24, 24, paint(INK, 2.6))
+    c.drawCircle(-137, 0, 23, paint("E8DDCA"))
+    c.drawCircle(-137, 0, 23, paint(GOLD, alpha=highlight))
+    number = font(31)
+    c.drawString(
+        str(index + 1),
+        -137 - number.measureText(str(index + 1)) / 2,
+        11,
+        number,
+        paint(INK),
+    )
+    c.save()
+    c.translate(-69, 0)
+    badge(c, index)
+    c.restore()
+    text = PROJECTS[index]
+    face = font(35 if index != 4 else 34)
+    c.drawString(text, -20, 12, face, paint(INK))
+    c.restore()
+    c.restore()
+
+
+def project(canvas, t, index):
+    a = t - CARD_TIMES[index]
+    fifth = index == 4
+    exit_at = FIFTH_OUT if fifth else CARD_OUT
+    enter = ease(a / 0.23)
+    fade = ease((exit_at - t) / 0.20)
+    x, y = (236, 134) if fifth else (947, 457)
+    if not fifth:
+        for k in range(index):
+            rise = index - 1 - k + enter
+            card(
+                canvas,
+                k,
+                x,
+                y - 102 * rise,
+                1 - min(1, rise) * 0.035,
+                fade * (1 - 0.10 * min(1, rise)),
+                1 - min(1, rise),
+            )
+    scale = 0.53 + 0.52 * enter - 0.05 * ease((a - 0.23) / 0.14)
+    card(
+        canvas,
+        index,
+        x + (64 if fifth else -277) * (1 - enter),
+        y + (116 if fifth else 84) * (1 - enter),
+        scale,
+        ease(a / 0.105) * fade,
+        1,
+    )
 
 
 @lru_cache(maxsize=1)
@@ -269,11 +330,14 @@ def draw(c, t, w, h):
         focus(c, t)
     if TITLE_TIME + 0.02 <= t < SECONDS:
         title(c, t)
-    for k, (start, end, role, words) in enumerate(CUES):
+    for i, (a, b) in enumerate(
+        zip(CARD_TIMES, (*CARD_TIMES[1:4], CARD_OUT, FIFTH_OUT))
+    ):
+        if a <= t < b:
+            project(c, t, i)
+    for start, end, role, words in CUES:
         if start <= t < end:
-            if 4 <= k <= 7:
-                project(c, t, k - 4, start, end)
-            subtitle(c, role, words)
+            subtitle(c, role, caption_text(words))
             break
     c.restore()
 

@@ -11,6 +11,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
+from foley import effects
 from import_lines import (
     BLOCK,
     LENGTH,
@@ -82,7 +83,38 @@ def lips(dry):
     return out.round(4).tolist()
 
 
-def with_ambience(dry):
+def voice(stem, role):
+    """Keep the source timing while easing loud attacks and lifting quiet words."""
+    mono = stem.mean(axis=1)
+    if role == "boy":
+        # Tuck the sudden first word down, then bring the question back up.
+        a, b = CUES[0][:2]
+        line = mono[sample(a) : sample(b)]
+        line *= gain(np.interp(np.arange(len(line)) / SR, [0.84, 1.33], [-2.5, 0.4]))
+    # Gentle low-mid cut on the close boy voice, presence on the mother's aside.
+    eq = (
+        "equalizer=f=270:t=h:w=155:g=-2.7"
+        if role == "boy"
+        else "equalizer=f=2750:t=q:w=1.2:g=0.9"
+    )
+    cleaned = ffmpeg(
+        mono,
+        eq
+        + ",acompressor=threshold=0.092:ratio=2.2:attack=5:release=85:knee=2"
+        + ",volume=7.6dB,aresample=96000"
+        + ",alimiter=limit=0.71:attack=4:release=65:level=false:latency=true"
+        + f",aresample={SR}",
+    )
+    if len(cleaned) != LENGTH:
+        raise ValueError("处理后声轨长度有误")
+    if role == "mom":
+        # Lift the onset of “其实” just above the other whispered lines.
+        a, b = CUES[10][:2]
+        cleaned[sample(a) : sample(b)] *= gain(0.45)
+    return cleaned[:, None] * pan(-0.085 if role == "mom" else 0.085)
+
+
+def ambience():
     bed = read_stereo("bed.wav")
     times = np.arange(LENGTH) / SR
     envelope = np.ones(LENGTH)
@@ -90,16 +122,18 @@ def with_ambience(dry):
         duck = gain(-2.5 if who == "mom" and a > 30 else -1.5)
         level = np.interp(times, [a - 0.20, a, b, b + 0.34], [1, duck, duck, 1])
         envelope = np.minimum(envelope, level)
-    full = dry + bed * envelope[:, None]
-    return full * min(1.0, gain(-1.7) / np.max(abs(full)))
+    # Let the park come forward between the last sentence and the title.
+    tail = np.interp(times, [39.25, 39.85, 43.25, 44.35], [0, 3, 3, 0])
+    return bed * (envelope * gain(3.2 + tail))[:, None] + effects(bed)
 
 
 def main():
     stems = dialogue()
-    dry = stems["mom"] + stems["boy"]
-    mouth = lips(dry)
-    mix = with_ambience(dry)
-    mom_mix = with_ambience(stems["mom"])
+    # Use the aligned takes before compression. Accents must never drive a jaw.
+    mouth = lips(stems["mom"] + stems["boy"])
+    stems = {role: voice(stem, role) for role, stem in stems.items()}
+    mom_mix = stems["mom"] + ambience()
+    mix = mom_mix + stems["boy"]
     OUTPUT.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=OUTPUT) as temp:
         stage = Path(temp)

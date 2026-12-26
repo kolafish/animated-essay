@@ -9,19 +9,26 @@ from tempfile import TemporaryDirectory
 
 import skia as sk
 import verify_cut
-from export import EP, SIZE, VIDEO, strips
-from timeline import FPS, FRAMES, HAND_FRAMES
+from export import EP, SIZE, VIDEO, strips, wait_for_frame
+from timeline import FPS, FRAMES, SUBFRAMES
 
 PLATE = EP / "plates/aosen.mp4"
 QUICK = VIDEO / "aosen-quick.mp4"
 
 
-def poses():
+def poses(wait):
     folder = EP / "frames/aosen"
+
+    def read(name, frame):
+        path = folder / f"{name}{frame:04d}.png"
+        if wait:
+            wait_for_frame(path, frame)
+        return path.read_bytes()
+
     for f in range(1, FRAMES + 1):
-        pose = (folder / f"f{f:04d}.png").read_bytes()
+        pose = read("f", f)
         yield pose
-        yield (folder / f"g{f:04d}.png").read_bytes() if f in HAND_FRAMES[:-1] else pose
+        yield read("g", f) if f in SUBFRAMES else pose
 
 
 def overlays():
@@ -43,7 +50,7 @@ def overlays():
         yield flatten(tuple(r["file"] for r in rows if r["first"] <= f < r["end"]))
 
 
-def encode(filename, *, bake):
+def encode(filename, *, bake, wait=False):
     # Send PNGs directly to FFmpeg, without extracting the plate to disk.
     args = ["ffmpeg", "-nostdin", "-v", "error", "-xerror"]
     args += [
@@ -60,7 +67,7 @@ def encode(filename, *, bake):
         args += [
             "-an",
             "-vf",
-            "hqdn3d=2:1.5:1.8:1.3,scale=out_color_matrix=bt709:out_range=tv",
+            "hqdn3d=1:0.75:0.9:0.65,scale=out_color_matrix=bt709:out_range=tv",
         ]
     else:
         args += [
@@ -85,7 +92,7 @@ def encode(filename, *, bake):
         "-c:v",
         "libx264",
         "-crf",
-        "14" if bake else "16",
+        "16",
         "-g",
         str(4 * FPS),
         "-pix_fmt",
@@ -101,7 +108,7 @@ def encode(filename, *, bake):
         filename,
     ]
     with subprocess.Popen(args, stdin=subprocess.PIPE) as proc:
-        for frame in poses() if bake else overlays():
+        for frame in poses(wait) if bake else overlays():
             proc.stdin.write(frame)
     if proc.returncode:
         raise subprocess.CalledProcessError(proc.returncode, args)
@@ -125,7 +132,13 @@ def main():
     parser.add_argument(
         "--bake", action="store_true", help="从 Blender 的整帧与半帧更新无声底片"
     )
-    bake = parser.parse_args().bake
+    parser.add_argument(
+        "--wait", action="store_true", help="从空目录开始渲染时，等待每一帧写完"
+    )
+    args = parser.parse_args()
+    bake = args.bake
+    if args.wait and not bake:
+        parser.error("--wait 只用于 --bake")
     if not bake:
         check_plate(PLATE)
         if not (EP / "audio/mix.wav").is_file():
@@ -134,13 +147,15 @@ def main():
     target.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=target.parent) as folder:
         staged = Path(folder) / target.name
-        encode(staged, bake=bake)
+        encode(staged, bake=bake, wait=args.wait)
         if bake:
             check_plate(staged)
         else:
             verify_cut.check_streams(staged)
             verify_cut.check_dialogue(staged)
-            verify_cut.check_phone(staged)
+            verify_cut.check_graphics(staged)
+            verify_cut.check_loudness(staged)
+        verify_cut.check_tracking(staged)
         verify_cut.check_hand(staged)
         print(staged.replace(target))
 

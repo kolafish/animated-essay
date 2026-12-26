@@ -10,7 +10,7 @@ import wave
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # The check command leaves a clean checkout untouched.
-from source.timeline import CUES, FRAMES, SECONDS
+from source.timeline import CUES, FRAMES, SECONDS, SIZE
 
 EP = Path(__file__).resolve().parent
 SOURCE = EP / "source"
@@ -50,8 +50,11 @@ def check():
         with (layers / name).open("rb") as image:
             if image.read(8) != b"\x89PNG\r\n\x1a\n":
                 raise ValueError(f"图层格式无效 {name}")
+            image.seek(16)
+            if tuple(int.from_bytes(image.read(4), "big") for _ in range(2)) != SIZE:
+                raise ValueError(f"图层尺寸不符 {name}")
         tags.add(name.split("-")[0])
-    if not {"phone", "title", "item1", "item2", "item3", "item4"} <= tags:
+    if not {"phone", "title", "item1", "item2", "item3", "item4", "item5"} <= tags:
         raise ValueError("插图或片名缺失")
     if sum(row["channel"] == 3 for row in rows) != len(CUES):
         raise ValueError("字幕与对白数量不一致")

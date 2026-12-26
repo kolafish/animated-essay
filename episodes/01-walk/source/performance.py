@@ -1,5 +1,7 @@
 """Mother's reaction beats, independent of the audio-driven jaw."""
 
+from math import radians
+
 from acting import between, turn
 
 BLINKS = (
@@ -15,10 +17,34 @@ BLINKS = (
     28.60,
     29.68,
     32.0,
-    35.73,
+    35.41,
     39.7,
     43.67,
 )
+
+
+def contact(t):
+    """Return to the partner on the three frontal two-shots."""
+    return (
+        between(t, 8.43, 9.03, 10.92, 11.64)
+        + between(t, 27.33, 27.87, 28.26, 28.91)
+        + between(t, 35.44, 36.01, 39.10, 39.41)
+    )
+
+
+def eye_line(t, mom, pitch, yaw):
+    """Aim the heads toward each other, leaving the final turn to the eyes.
+
+    Angles here precede the rig's 0.74 pitch and 0.80 yaw multipliers.
+    Keep some of the original nod and turn through each line.
+    """
+    weight = contact(t)
+    elevation = radians(15.0 if mom else -14.5)
+    turn_to = radians(61.5 if mom else -59.0)
+    return (
+        pitch + (elevation - pitch) * weight * 0.68,
+        yaw + (turn_to - yaw) * weight * 0.91,
+    )
 
 
 def mother(t):
@@ -26,8 +52,8 @@ def mother(t):
         return between(t, a, b, c, d)
 
     # Hear the name, freeze on the mental image, and turn to check his face.
-    startle = beat(2.93, 3.38, 5.05, 5.51)
-    watch = beat(3.04, 3.67, 4.06, 4.57) + beat(5.57, 6.37, 15.3, 16.5)
+    startle = beat(1.78, 2.23, 5.05, 5.51)
+    watch = beat(1.89, 2.52, 4.06, 4.57) + beat(5.57, 6.37, 15.3, 16.5)
     watch += beat(23.7, 24.54, 28.05, 28.82) + beat(32.46, 33.41, 39.41, 40.51)
     watch += beat(42.32, 43.08, 44.67, 45.55)
     # Avoid eye contact during the inventory, then drop the chin on the verdict.
@@ -50,8 +76,8 @@ def mother(t):
         t,
         [
             (0, 0.32),
-            (2.75, 0.32),
-            (3.3, -0.22),
+            (1.60, 0.32),
+            (2.15, -0.22),
             (5.1, -0.17),
             (6.22, -0.27),
             (8.6, -0.16),
@@ -93,14 +119,14 @@ def details(t):
     def beat(a, b, c, d):
         return between(t, a, b, c, d)
 
-    shock = beat(2.95, 3.41, 5.09, 5.55)
+    shock = beat(1.80, 2.26, 5.09, 5.55)
     protest = beat(8.4, 8.97, 10.85, 11.48)
     caught = beat(27.92, 28.86, 31.84, 32.67)
     aside = beat(32.08, 32.61, 34.1, 35.22)
     idea = beat(35.8, 37.74, 38.97, 39.56)
     settle = (
         0.94
-        - 0.21 * beat(-1, 0, 2.65, 3.21)
+        - 0.21 * beat(-1, 0, 1.50, 2.06)
         - 0.36 * idea
         - 0.14 * beat(34.18, 34.91, 35.48, 36.1)
     )
@@ -180,13 +206,13 @@ def articulation(mom, t, voice):
         )
     else:
         close = marks(
-            (2.42, 3.97, 16.48, 19.78, 20.35, 22.36, 23.45, 25.54, 27.5, 28.65), 0.055
+            (1.27, 2.82, 16.48, 19.78, 20.35, 22.36, 23.45, 25.54, 27.5, 28.65), 0.055
         )
         lip = marks(
             (
-                2.62,
-                2.91,
-                3.10,
+                1.47,
+                1.76,
+                1.95,
                 13.89,
                 14.23,
                 15.13,
