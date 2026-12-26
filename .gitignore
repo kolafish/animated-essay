@@ -1,0 +1,19 @@
+# Local settings, environments, and caches
+.DS_Store
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+
+# Intermediate renders and packaging
+*.blend[0-9]*
+*.blend@
+blender/assets/frames/
+blender/assets/test*.png
+assets/frame-*.png
+*.zip

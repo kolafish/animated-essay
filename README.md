@@ -8,6 +8,18 @@
 
 [分镜与对白](episodes/01-walk/README.md#分镜与对白) · [鸟和草籽](episodes/01-walk/video/birds-comparison.jpg) · [母子表情](episodes/01-walk/video/expressions.jpg) · [拇指展开](episodes/01-walk/video/palm-comparison.jpg) · [乌鸦特写](episodes/01-walk/video/crow-comparison.jpg) · [中文字幕](episodes/01-walk/video/walk.srt)
 
+## 生成这支视频
+
+在 macOS 或 Linux 准备好 [uv](https://docs.astral.sh/uv/) 和带有 `ffprobe`、`libx264` 的 FFmpeg。下载仓库后，在根目录运行一条命令。
+
+```sh
+sh episodes/01-walk/rebuild.sh
+```
+
+打开 `episodes/01-walk/video/aosen-quick.mp4` 就能看完整的 45 秒。脚本将仓库里的无字动画、13 句对白、环境声、字幕和插图合在一起，检查音画同步、[手机推近](episodes/01-walk/video/phone-focus.jpg)和手部慢镜头。首次运行需要下载 Python 依赖。无需 Blender、配音账号或私人截图。
+
+要改三维表演，可在新下载的仓库里运行 `sh episodes/01-walk/rebuild.sh full`。它会从人物模型和场景代码生成 Blender 工程、逐帧渲染，并输出 `episodes/01-walk/video/aosen-dubbed.mp4`。也可以[先试渲一个镜头](episodes/01-walk/README.md#从源码重建)。
+
 ## 做下一集
 
 [动画制作规范](docs/动画制作规范.md) · [可复制的单集检查表](docs/单集检查表.md)
@@ -20,7 +32,7 @@
 | 跑道、树林、冬日光照、四种鸟 | [独立场景](assets/scenes/aosen-winter/README.md) 保留机位与鸟的动作，可以换人物。 |
 | 人物表演、运镜、配音和合成 | 按[第一集的重建说明](episodes/01-walk/README.md#从源码重建)生成可编辑工程、预览、成片和工程包。 |
 
-仓库保留可重建的素材和脚本。实拍参考、原始截图、临时录音、逐帧渲染和成片留在本地。
+仓库保留可重建的素材和脚本。实拍参考、原始截图、临时录音、逐帧渲染和成片留在本地。维护者可查看[提交后同步素材的设置](docs/素材同步.md)。下载仓库或生成视频都不会启用推送。
 
 ## 母子三维定妆
 

@@ -1,6 +1,7 @@
 """Episode 01 overlay. Standalone render() and SubRip export share one timeline."""
 
 from functools import lru_cache
+from math import sqrt
 from pathlib import Path
 
 import skia as sk
@@ -9,7 +10,8 @@ from timeline import TITLE as TITLE_TIME
 
 EPISODE = Path(__file__).resolve().parents[1]
 REFERENCE = EPISODE.parents[1] / "assets" / "references" / "ep01"
-PHONE = EPISODE / "cache" / "phone.jpg"
+# Both the zoom and the fourth finger use only the privacy-masked plate.
+PHONE = EPISODE / "plates" / "phone-safe.png"
 INSERT_SOURCES = (PHONE, REFERENCE / "pawtale.png", REFERENCE / "laoyu-menu.jpg")
 TITLE = ("又是被小孩哥", "数落的一天")
 CREAM, GOLD, INK = "FFFAE9", "FFC151", "372322"
@@ -64,7 +66,9 @@ def font(size, family="PingFang SC"):
         name = "Sans" if family == "Bradley Hand" else "Noto Sans CJK SC"
         face = sk.Typeface.MakeFromName(name, sk.FontStyle.Bold())
     if not face or (family != "Bradley Hand" and not face.unicharToGlyph(ord("妈"))):
-        raise RuntimeError("重新排版需要中文字体，请安装 Noto Sans CJK SC 或使用随片的图层。")
+        raise RuntimeError(
+            "重新排版需要中文字体，请安装 Noto Sans CJK SC 或使用随片的图层。"
+        )
     result = sk.Font(face, size)
     result.setSubpixel(True)
     result.setHinting(sk.FontHinting.kNone)
@@ -96,30 +100,54 @@ def subtitle(canvas, speaker, words):
     canvas.restore()
 
 
+@lru_cache(maxsize=1)
+def phone_plate():
+    src = image(PHONE)
+    if (src.width(), src.height()) != (1280, 2781):
+        raise ValueError("手机底图尺寸变化，请重新标定海马卷卷的位置")
+    return src.withDefaultMipmaps()
+
+
 def focus(canvas, t):
-    # Overscan is constrained to the phone's last row, excluding the dock,
-    # folder names and notification counters even at the widest framing.
-    a = t - 4.25
-    arrival = ease(a / 0.18)
-    strength = arrival * ease((5.95 - t) / 0.14)
+    # Hold the whole portrait screen, then follow the app into the thought bubble.
+    arrival = ease((t - 4.25) / 0.11)
+    strength = arrival * ease((5.95 - t) / 0.13)
     if strength <= 0:
         return
-    canvas.saveLayerAlpha(rect(0, 0, 640, 600), round(255 * strength))
-    canvas.translate(312, 307 + 15 * (1 - arrival))
-    zoom = 0.88 + 0.12 * arrival
-    canvas.scale(zoom, zoom)
-    for x, y, r in [(193, 145, 22), (236, 163, 10)]:
+    push = ease((t - 4.67) / 0.51)
+    settle = ease((t - 5.18) / 0.62)
+    full = 616 / 2781
+    w = 1280 * full * (1 - push) + 444 * push
+    h = 616 - 172 * push
+    radius = 32 + 190 * push
+    # Interpolate the target in screen space so it never slips below the frame.
+    scale = full * (1.26 / full) ** push + 0.025 * settle
+    dx = (777 - 640) * full * (1 - push)
+    dy = (1979 - 2781 / 2) * full * (1 - push)
+    canvas.saveLayerAlpha(rect(0, 0, 640, 720), round(255 * strength))
+    canvas.translate(312, 352 - 40 * push + 10 * (1 - arrival))
+    # Anchor the two thought dots just outside the changing corner.
+    arc_y = max(0, 147 - h / 2 + radius)
+    edge = w / 2 - radius + sqrt(radius**2 - arc_y**2)
+    for x, y, r in [(edge + 39, 147, 21), (edge + 83, 166, 10)]:
         canvas.drawCircle(x, y + 4, r + 2, paint("392319", alpha=0.28, blur=5))
         canvas.drawCircle(x, y, r, paint("FFFAED"))
-    r = 203
-    canvas.drawCircle(0, 9, r + 9, paint("301914", alpha=0.40, blur=13))
-    canvas.drawCircle(0, 0, r + 9, paint("FFFAED"))
+    box = rect(-w / 2, -h / 2, w, h)
+    border = 6 + 3 * push
+    rim = sk.RRect.MakeRectXY(
+        box.makeOutset(border, border), radius + border, radius + border
+    )
     canvas.save()
-    canvas.clipPath(sk.Path().addCircle(0, 0, r), doAntiAlias=True)
-    pan = 1 - (1 - min(1, a / 1.65)) ** 2.6
-    w = 424 - 94 * pan
-    region = rect(812 - 35 * pan - w / 2, 2012 - 39 * pan - w / 2, w, w)
-    canvas.drawImageRect(image(PHONE), region, rect(-r, -r, 2 * r, 2 * r), SAMPLE)
+    canvas.translate(0, 8)
+    canvas.drawRRect(rim, paint("301914", alpha=0.4, blur=13))
+    canvas.restore()
+    canvas.drawRRect(rim, paint("FFFAED"))
+    canvas.save()
+    canvas.clipRRect(sk.RRect.MakeRectXY(box, radius, radius), doAntiAlias=True)
+    canvas.translate(dx - 777 * scale, dy - 1979 * scale)
+    canvas.scale(scale, scale)
+    downsample = sk.SamplingOptions(sk.FilterMode.kLinear, sk.MipmapMode.kLinear)
+    canvas.drawImage(phone_plate(), 0, 0, downsample if scale < 1 else SAMPLE)
     canvas.restore()
     canvas.restore()
 

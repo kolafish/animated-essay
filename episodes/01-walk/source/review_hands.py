@@ -136,7 +136,9 @@ def main():
     parser.add_argument(
         "--package", action="store_true", help="同时生成含双人混音与独立干声的工程包"
     )
-    parser.add_argument("--clips", action="store_true", help="另导出开场、乌鸦和手部慢镜头")
+    parser.add_argument(
+        "--clips", action="store_true", help="另导出开场、乌鸦和手部慢镜头"
+    )
     args = parser.parse_args()
     frame = EP / "frames" / "aosen" / f"f{args.frame:04d}.png"
     if not frame.is_file():
@@ -155,6 +157,7 @@ def main():
         if args.clips:
             for file, title, span in (
                 ("opening.mp4", "海马卷卷是什么", (0, 282)),
+                ("phone-focus.mp4", "海马卷卷 · 手机回想", (48, 210)),
                 ("reaction.mp4", "妈妈的反应和乌鸦特写", (660, 864)),
                 ("slow-hand.mp4", "第五根手指", CUTS[-1]),
             ):

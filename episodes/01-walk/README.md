@@ -12,6 +12,14 @@
 
 第 1–15 帧，三只麻雀和一只灰喜鹊交错啄食草籽，最后几帧振翅。[feeding.py](source/feeding.py) 控制喙与草籽的接触、翼羽和收爪，[meadow.py](source/meadow.py) 生成草穗、落叶和土壤。第 16 帧切回跑道，换用远景模型。
 
+## 手机回想
+
+[![从完整手机桌面推近海马卷卷，其他图标和通知始终模糊](video/phone-focus.jpg)](video/phone-focus.jpg)
+
+小孩哥问完，妈妈愣了一下。画面左边先出现整个手机桌面，随后约半秒推近到海马卷卷的图标和名称，右边始终看得见妈妈的反应。其他应用、文件夹、角标和状态栏已在[手机底图](plates/phone-safe.png)中模糊处理。
+
+修改 [captions.py](source/captions.py) 的 `focus` 后，运行 `"$EP/.venv/bin/python" "$EP/source/layers.py" --phone-only` 更新第 52–72 帧，再跑快速合成。第 52 帧为透明过渡，后面数到第四个项目时的图层独立保留。更换截图时可参考 [mask_phone.sh](source/mask_phone.sh)，先按实际位置标定清晰区域，只在本地缓存生成并检查底图。复现本集无需运行这个脚本。
+
 ## 人物表演
 
 [![妈妈和小孩哥的表情对照，上排为修改前，下排为修改后](video/expressions.jpg)](video/expressions.jpg)
@@ -65,7 +73,7 @@ EP=episodes/01-walk
 | --- | --- | --- |
 | 0–2.1 | 草丛里的麻雀和灰喜鹊啄草籽，镜头转到红色跑道上，母子迎面走来。 | |
 | 2.1–4.3 | 小孩哥边走边抬头，念完名字等半拍。 | 小孩哥　海马卷卷是什么？ |
-| 4.3–6.0 | 妈妈一愣，脑海里浮出手机上的海马图标。脚步声变轻。 | |
+| 4.3–6.0 | 妈妈一愣。整张手机桌面浮现，迅速推近海马卷卷。脚步声变轻。 | |
 | 6.0–8.55 | 妈妈转头，眉毛扬起来。 | 妈妈　你是怎么知道海马卷卷的？ |
 | 8.85–11.35 | 两人对视，妈妈朝孩子靠了靠。 | 妈妈　你又偷看我手机了？ |
 | 12.0–12.95 | 小孩哥把手从兜里抽出来。 | 小孩哥　你看啊， |
@@ -86,7 +94,7 @@ EP=episodes/01-walk
 
 ## Blender 工程
 
-工程使用 Blender 5.2 制作，画幅 1280 × 720。时间线每秒 12 帧，共 540 帧。MP4 以每秒 24 帧播放。手部特写由 Blender 多渲染 25 个半帧，直到切回近景前的最后一帧。其他镜头每个姿势保留两帧。两人的口型以各自音轨的音量为基础，圆唇、闭唇和表情另有关键帧。手机画面只取海马卷卷图标和名称。Life Mem 使用手写字样。
+工程使用 Blender 5.2 制作，画幅 1280 × 720。时间线每秒 12 帧，共 540 帧。MP4 以每秒 24 帧播放。手部特写由 Blender 多渲染 25 个半帧，直到切回近景前的最后一帧。其他镜头每个姿势保留两帧。两人的口型以各自音轨的音量为基础，圆唇、闭唇和表情另有关键帧。Life Mem 使用手写字样。
 
 打开 `aosen.blend` 后，可在顶栏切换场景。
 
@@ -103,6 +111,18 @@ EP=episodes/01-walk
 在小孩哥的集合中选中「左手 · 计数」或「右手 · 点数」，查看网格数据里的形态键。每根手指有六档弯曲，形态之间插值。第 157、193、229 和 259 帧依次指向四根手指。第 482–507 帧使用 122 mm 镜头和浅景深，焦点跟随掌心。拇指从第 486 帧附近开始沿弧线展开，到第 505 帧完全伸直。渲染脚本在这一段采样每个整帧和相邻整帧之间的姿势，输出到 `frames/aosen/f####.png` 和 `g####.png`。
 
 ## 从源码重建
+
+在 macOS 或 Linux 上先安装 uv、FFmpeg 和 ffprobe，FFmpeg 需支持 libx264。克隆仓库后在根目录执行，任选一行。
+
+| 目标 | 命令 | 本集目录下的输出 |
+| --- | --- | --- |
+| 从无字动画重新混音、加字幕、合成并检查 | `sh episodes/01-walk/rebuild.sh` | `video/aosen-quick.mp4` |
+| 从模型试渲手机镜头 | `sh episodes/01-walk/rebuild.sh clip 52 72` | `cache/clips/0052-0072.mp4` |
+| 从模型重新渲染全片并打包 | `sh episodes/01-walk/rebuild.sh full` | `aosen.blend`、`video/aosen-dubbed.mp4`、`video/aosen-blender.zip` |
+
+默认使用 CPU，支持 Metal 的 Mac 可以在后两条命令末尾加 `--metal`。快速版使用 [无声底片](plates/aosen.mp4)，保留 25 个手部中间帧。底片已经压缩，快速合成与逐帧导出会有细微画质差异。三维模型、灯光或动作有变化时，先完整渲染，再运行 `episodes/01-walk/.venv/bin/python episodes/01-walk/source/plate.py --bake` 更新底片。仅改字幕、手机插图或混音可直接重跑快速版。
+
+### 分步执行
 
 从仓库根目录执行。准备好 uv、FFmpeg 和 ffprobe。这里将混音合成与 Blender 分成两个 Python 环境。下列命令已按 macOS 的路径编写。若已有装好 bpy 的 Python，可用环境变量 `BLENDER_PYTHON` 指向其可执行文件的绝对路径。
 
@@ -136,7 +156,7 @@ PY="$EP/.venv/bin/python"
 ```
 
 - `project` 生成 `aosen.blend`，会覆盖同名工程，手工修改后请先另存。`render` 使用磁盘上的工程重新渲染全部帧。中断后可用 `"$EP/.env-blender/bin/python" "$EP/source/story.py" --resume --render` 只补缺帧。
-- `export` 在 `video/` 生成双人对白版 `aosen-dubbed.mp4`、环境声版 `aosen.mp4`、妈妈对词版 `aosen-mom.mp4`，以及 `opening.mp4`、`reaction.mp4`、`hand-study.mp4`、`slow-hand.mp4`、`fifth.mp4` 和可移动的 `aosen-blender.zip`。完整解压后打开其中的工程即可编辑。成片、工程包和缓存不随 Git 分发。
+- `export` 在 `video/` 生成双人对白版 `aosen-dubbed.mp4`、环境声版 `aosen.mp4`、妈妈对词版 `aosen-mom.mp4`，以及 `opening.mp4`、`phone-focus.mp4`、`reaction.mp4`、`hand-study.mp4`、`slow-hand.mp4`、`fifth.mp4` 和可移动的 `aosen-blender.zip`。完整解压后打开其中的工程即可编辑。成片、工程包和缓存不随 Git 分发。
 - `verify` 核对双人版画幅、时长、每句对白与混音的同步情况、口型数据、拇指展开时的中间帧及工程包内容。
 
 ## 改台词或拍下一集

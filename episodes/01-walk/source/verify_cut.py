@@ -20,9 +20,9 @@ def decode(*args):
     )
 
 
-def check_streams():
+def check_streams(movie=MOVIE):
     result = subprocess.check_output(
-        ["ffprobe", "-v", "error", "-show_streams", "-of", "json", MOVIE]
+        ["ffprobe", "-v", "error", "-show_streams", "-of", "json", movie]
     )
     streams = {r["codec_type"]: r for r in json.loads(result)["streams"]}
     v, a = streams["video"], streams["audio"]
@@ -38,10 +38,10 @@ def check_streams():
     print(f"{SECONDS} 秒，{v['nb_frames']} 帧，{a['sample_rate']} Hz 双声道")
 
 
-def check_dialogue():
+def check_dialogue(movie=MOVIE):
     with wave.open(str(EP / "audio/mix.wav")) as wav:
         track = np.frombuffer(wav.readframes(wav.getnframes()), "<i2")
-    data = decode("-i", MOVIE, "-vn", "-f", "f32le")
+    data = decode("-i", movie, "-vn", "-f", "f32le")
     actual = np.frombuffer(data, "<f4")
     mouth = np.array(json.loads((EP / "audio/mouth.json").read_text()))
     time = np.arange(FRAMES) / FPS
@@ -57,13 +57,42 @@ def check_dialogue():
     print(f"{len(CUES)} 句音频与混音对齐，每句均有口型")
 
 
-def check_hand():
+def check_phone(movie=MOVIE):
+    """Catch accidental reuse of a pre-zoom picture stream with updated audio."""
+    import skia as sk
+
+    for f in (55, 60, 68):
+        layer = sk.Image.open(str(EP / f"layers/phone-{f:03}.png"))
+        rgba = layer.toarray(colorType=sk.ColorType.kRGBA_8888_ColorType)
+        solid = rgba[:, :, 3] == 255
+        raw = decode(
+            "-ss",
+            str((f - 1) / FPS),
+            "-i",
+            movie,
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=in_color_matrix=bt709",
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+        )
+        rgb = np.frombuffer(raw, np.uint8).reshape(720, 1280, 3)
+        diff = np.abs(rgb[solid].astype(float) - rgba[solid, :3])
+        if not diff.size or diff.mean() > 8:
+            raise ValueError(f"手机镜头与第 {f} 帧图层不一致")
+    print("整屏、推近和海马卷卷特写均与图层一致")
+
+
+def check_hand(movie=MOVIE):
     count = len(HAND_FRAMES) * 2
     data = decode(
         "-ss",
         str((HAND_FRAMES.start - 1) / FPS),
         "-i",
-        MOVIE,
+        movie,
         "-frames:v",
         str(count),
         "-vf",
@@ -108,5 +137,6 @@ def check_archive():
 if __name__ == "__main__":
     check_streams()
     check_dialogue()
+    check_phone()
     check_hand()
     check_archive()
