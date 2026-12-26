@@ -1,0 +1,3 @@
+# Run separately with CPython 3.13
+bpy==5.2.6
+numpy==2.5.5

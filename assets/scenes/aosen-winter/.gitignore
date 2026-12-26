@@ -1,0 +1,4 @@
+*.blend*
+*.jpg
+__pycache__/
+work/
