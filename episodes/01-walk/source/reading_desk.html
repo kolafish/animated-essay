@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生活小剧场 · 离线试听</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#263f39;--faint:#5d716a;--line:#e4e2da;--teal:#136958;--soft:#e7f3eb;--gold:#a8542e}
+body{margin:0;background:#f6f5f0;color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1100px;margin:auto;padding:24px 34px}
+header,.row,.head,label,button,.bottom a{display:flex;align-items:center;gap:10px}
+header,.row,.head{justify-content:space-between}
+header{padding-bottom:19px;border-bottom:1px solid #d8dcd3}
+.brand{display:flex;align-items:center;gap:11px;font-weight:650;font-size:18px;letter-spacing:.08em}
+.logo{width:35px;height:35px;background:var(--teal);color:#fff;border-radius:12px;padding:6px}
+button,textarea,input{font:inherit;color:inherit}
+button,a{text-decoration:none}
+button{border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #d7995c;outline-offset:2px}
+button:disabled{opacity:.5;cursor:progress}
+button:hover,a:hover{filter:brightness(.92)}
+.title{padding:24px 0 20px}
+.title div,small,.light{font-size:13px;color:var(--faint)}
+.title div{letter-spacing:.1em;color:var(--gold);font-weight:600}
+h1,h2,h3,p{margin:0}
+h1{font:700 32px/1.4 "Songti SC","STSong",serif;letter-spacing:.035em}
+h2{font-size:17px;letter-spacing:.02em}
+.layout{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);gap:22px}
+section{min-width:0;background:white;border-radius:22px;border:1px solid var(--line);padding:24px;box-shadow:0 6px 12px #4b423305}
+.choices{display:flex;gap:12px;margin:15px 0 13px}
+.role{flex:1;border:1px solid var(--line);padding:12px;gap:11px;border-radius:16px;position:relative;text-align:left}
+.role[aria-pressed=true]{background:var(--soft);border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.role[aria-pressed=true]:after{content:"✓";position:absolute;border-radius:50%;background:var(--teal);color:white;width:17px;text-align:center;right:10px;top:9px;font:13px/17px system-ui}
+.role strong{display:block;font-size:16px}
+.pic{width:54px;aspect-ratio:1;border-radius:50%;background:#e1d3c5 no-repeat;background-size:300% auto;background-position:29% 19%;flex-shrink:0}
+#boy .pic{background-position:88% 69%;background-size:304% auto}
+.role small{font-size:12px;display:block}
+.voice{display:flex;align-items:center;gap:16px;margin:0 0 20px;font-size:14px}
+#voices{display:grid;grid-template-columns:1.45fr 1fr 1fr;flex:1;border-radius:12px;background:#f4f4ef;padding:4px;gap:3px}
+#voices label{display:block;position:relative;cursor:pointer}
+#voices input{position:absolute;opacity:0;width:1px;height:1px}
+#voices span{display:block;text-align:center;padding:6px 0;border-radius:9px;color:#52665f}
+#voices input:checked+span{color:var(--teal);background:#fff;box-shadow:0 1px 4px #404b3926;font-weight:600}
+#voices input:focus-visible+span{outline:3px solid #d7995c}
+#voices label:hover span{color:var(--teal)}
+textarea{resize:vertical;padding:17px 18px;border:1px solid var(--line);border-radius:13px;background:#fbfaf7;width:100%;height:105px;display:block;margin:10px 0 16px;outline:0;font-size:18px;line-height:1.7}
+textarea:focus{border-color:var(--teal);background:#fff}
+#speed{accent-color:var(--teal);flex:1;min-width:60px;cursor:pointer;height:24px}
+output{width:4em;text-align:right;font-variant-numeric:tabular-nums;color:var(--teal)}
+#generate{background:var(--teal);width:100%;padding:12px;border-radius:13px;color:#fff;justify-content:center;font-weight:600;letter-spacing:.06em;margin:18px 0 10px}
+#full{color:var(--teal);background:#fff;border:1px solid #c8d9d0;border-radius:40px;padding:7px 15px;font-size:14px}
+#full svg,#generate svg{width:17px;height:17px;fill:currentColor}
+#note{font-size:12px;color:var(--faint);text-align:center}
+.lines{padding:24px 0 8px;overflow:hidden;display:flex;flex-direction:column}
+.lines .head{padding:0 22px 16px;border-bottom:1px solid var(--line)}
+#list{height:0;flex:1;min-height:460px;overflow:auto;scrollbar-width:thin;scrollbar-color:#cbd4ce transparent}
+.line{width:100%;min-height:44px;display:grid;grid-template-columns:39px 44px 1fr 14px;align-items:center;gap:9px;padding:11px 19px;line-height:1.6;font-size:14px;text-align:left;border-left:3px solid transparent}
+.line:after{content:"";width:10px;height:11px;clip-path:polygon(8% 0,100% 50%,8% 100%);background:#acbbb5}
+.line:hover:after,.line[aria-current=true]:after{background:var(--teal)}
+.line:hover{background:#faf9f4}
+.line:focus-visible{outline-offset:-3px}
+.line[aria-current=true]{background:#f6f0e4;border-left-color:#c07843}
+.line time{font-size:12px;line-height:23px;font-variant-numeric:tabular-nums;color:#6a7771}
+.line b{font-size:12px;padding:1px 0;border-radius:5px;text-align:center;font-weight:600;background:#f8e7d8;color:#a2502d}
+.line b.boy{background:#e0ecef;color:#396284}
+.bottom{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.bottom a{color:var(--teal);font-size:14px;gap:6px}
+.bottom audio{width:100%;height:40px;display:block;margin-top:10px;accent-color:var(--teal)}
+#status{font-size:13px;color:var(--gold);padding-top:4px}
+#status:empty{display:none}
+#take{font-size:14px}
+.bottom a{white-space:nowrap}
+.bottom a svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+footer{font-size:12px;color:var(--faint);margin-top:15px;line-height:1.7}
+@media(max-width:960px){
+ main{padding:22px 20px}
+ .layout{gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+ .role{padding:10px;gap:9px}
+ .role[aria-pressed=true]:after{display:none}
+ .pic{width:46px}
+ section{padding:20px 17px}
+ .line{grid-template-columns:34px 43px 1fr 11px;gap:7px;padding:10px 14px}
+ .lines .head{padding:0 17px 16px}
+}
+@media(max-width:775px){
+ main{max-width:600px;padding:18px 16px}
+ .title{padding:20px 1px 16px}
+ .layout{grid-template-columns:1fr}
+ .choices{gap:9px}
+ .role{padding:9px;gap:8px}
+ .pic{width:42px}
+ section{padding:18px 15px;border-radius:18px}
+ h1{font-size:clamp(21px,6.1vw,30px)}
+ #list{height:auto;min-height:0;flex:auto}
+ .brand{font-size:16px;gap:8px}
+ #full{padding:7px 11px;gap:6px}
+ .lines{padding-top:18px}
+ .lines .head{padding:0 15px 13px}
+ .voice{gap:10px;font-size:13px;margin-bottom:15px}
+ textarea{height:96px;font-size:17px;padding:12px 14px;margin:9px 0 11px}
+ #generate{margin-top:14px}
+ .role strong{font-size:15px}
+ .bottom{padding-top:11px;margin-top:12px}
+ footer{margin-top:12px}
+}
+@media(max-width:370px){
+ main{padding:13px 11px}
+ .logo{width:30px;height:30px}
+ .brand{font-size:14px}
+ #full{font-size:13px}
+ .role{padding:7px;gap:6px}
+ .role small{font-size:11px}
+ .pic{width:35px}
+ .voice{font-size:12px;gap:6px}
+ .line{grid-template-columns:32px 42px 1fr 9px;gap:6px;padding:11px 10px}
+}
+[hidden]{display:none!important}
+.head .subtle{font-size:13px;font-weight:500;color:var(--teal);border-radius:20px;border:1px solid #cadcd2;padding:3px 11px}
+#comparison h2{font-size:19px}
+#comparison .intro{margin:11px 0 15px;font-size:14px;line-height:1.75;color:var(--faint)}
+#cast{height:auto;aspect-ratio:2.05;object-fit:cover;object-position:center 19%;width:100%;border-radius:14px;background:#e0d2c0;display:block;margin:15px 0}
+.tryouts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.tryout{border-radius:15px;border:1px solid #c8ded1;line-height:1.65;padding:15px 13px;gap:12px;text-align:left;background:#edf6f0;color:#175747}
+.tryout:nth-child(2){background:#fbf1e6;border-color:#edd9c4;color:#894523}
+.tryout b,.tryout small{display:block;white-space:nowrap}
+.tryout small{color:inherit;opacity:.9;font-size:12px}
+.tryout i{display:grid;place-items:center;background:#186452;border-radius:50%;width:36px;height:36px;flex:none}
+.tryout:nth-child(2) i{background:#ad6036}
+.tryout i:after{content:"";width:12px;height:13px;background:white;clip-path:polygon(12% 0,100% 50%,12% 100%)}
+.tryout[aria-current=true]{border-color:currentColor;box-shadow:0 0 0 1px currentColor}
+.tryout.playing i:after{clip-path:polygon(4% 0,36% 0,36% 100%,4% 100%,4% 0,64% 0,64% 100%,96% 100%,96% 0)}
+#launcher{display:flex;align-items:flex-start;gap:10px;background:#f6f5ef;border-radius:11px;padding:12px 14px;font-size:13px}
+#launcher b{color:var(--ink);font-weight:600;white-space:nowrap}
+#launcher svg{width:18px;height:18px;flex-shrink:0;margin-top:2px;stroke:var(--teal);stroke-width:1.6;fill:none}
+#full.playing svg{display:none}
+#full.playing:before{content:"";width:5px;height:12px;border-inline:3px solid currentColor}
+.line.playing:after{background:var(--teal);clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,65% 100%,100% 100%,100% 0)}
+@media(max-width:960px){
+ .tryouts{gap:10px}
+ .tryout{gap:9px;padding:12px 10px;font-size:14px}
+ .tryout i{width:32px;height:32px}
+ #comparison h2{font-size:18px}
+}
+@media(max-width:450px){
+ .tryouts{gap:8px}
+ .tryout{padding:11px 8px;gap:7px;font-size:13px}
+ .tryout small{font-size:11px}
+ .tryout i{width:29px;height:29px}
+ #launcher{padding:10px 12px;font-size:12px}
+ #comparison .intro{font-size:13px;margin:10px 0 13px}
+ #cast{margin:12px 0;aspect-ratio:1.9}
+}
+@media(max-width:350px){
+ .tryout{padding:10px 6px;gap:6px;font-size:12px}
+ .tryout small{font-size:10px}
+ .tryout i{width:24px;height:24px}
+ .tryout i:after{width:10px;height:11px}
+}
+</style>
+<main>
+<header><div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.3"><path d="M2 11v3M7 7v10M12 3v18M17 8v8M22 11v3"/></svg>生活小剧场</div>
+<button id="full"><svg viewBox="0 0 20 20"><path d="M4 2L18 10 4 18Z"/></svg><span id="full-label">听整集 · 45 秒</span></button></header>
+<div class="title"><div>第一集　/　冬天的奥森</div><h1>又是被小孩哥数落的一天</h1></div>
+<div class="layout">
+<section>
+<div id="comparison">
+<div class="head"><h2>听两版试戏</h2><small id="mode">离线试听</small><button id="back" class="subtle" hidden>返回配音台</button></div>
+<img id="cast" alt="冬天的奥森，穿着白色羽绒服的妈妈和穿藏蓝外套的小孩哥">
+<p class="intro">两版都选了同样的 9 句对白，小孩哥都用云夏的声音。去掉公园环境声后，听听晓北和晓伊怎么反问「你又偷看我手机了？」</p>
+<div class="tryouts">
+<button class="tryout" id="xiaobei"><i aria-hidden="true"></i><span><b>晓北 × 云夏</b><small>成片选段 · 23 秒</small></span></button>
+<button class="tryout" id="xiaoyi"><i aria-hidden="true"></i><span><b>晓伊 × 云夏</b><small>备选试读 · 22 秒</small></span></button>
+</div>
+</div>
+<template id="editor-template">
+<div class="head"><h2>双人配音</h2><button id="show-trials" class="subtle">听两版试戏</button></div>
+<div class="choices">
+<button class="role" id="mom" aria-pressed="false"><span class="pic"></span><span><strong>妈妈</strong><small id="mom-name"></small></span></button>
+<button class="role" id="boy" aria-pressed="true"><span class="pic"></span><span><strong>小孩哥</strong><small id="boy-name"></small></span></button>
+</div>
+<div class="voice"><span id="voice-label">妈妈声线</span><div id="voices" role="radiogroup" aria-labelledby="voice-label"></div></div>
+<div class="head"><label for="words"><b>台词</b></label><small id="count"></small></div>
+<textarea id="words" maxlength="600" placeholder="在这里输入想说的话…" spellcheck="false"></textarea>
+<div class="row"><label for="speed">语速</label><input type="range" min="-25" max="25" step="1" value="0" id="speed"><output id="readout" for="speed"></output></div>
+<button id="generate"><svg viewBox="0 0 20 20"><path d="M4 2L18 10 4 18Z"/></svg><span>生成配音</span></button>
+<p id="note">生成时会把输入的台词发送给微软在线语音服务。</p>
+</template>
+<div id="panel" hidden></div>
+<p role="status" id="status"></p>
+<div class="bottom"><div class="head"><b id="take" aria-live="polite"></b><a id="save" download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>下载音频</a></div>
+<audio controls id="player" preload="metadata"></audio></div>
+<footer id="launcher">
+<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="3" width="18" height="14" rx="3"/><path d="M5 7l3 3-3 3m5 0h5"/></svg>
+<span>想试试自己的台词？双击上级目录中的 <b>双人配音.command</b>，就能打开配音台，选声线、改台词并生成配音。</span>
+</footer>
+<footer id="usage" hidden>单句和整集播放成片精剪。重新生成时，预置声线的停顿和语气会有些不同。新配音可单独下载，不会覆盖原片。</footer>
+</section>
+<section class="lines">
+<div class="head"><h2>本集台词</h2><small><span id="line-label">点击听精剪 · 13 句</span></small></div>
+<div id="list"></div>
+</section>
+</div>
+</main>
+<script id="editor" type="application/json"></script>
+<script>
+// file:// cannot fetch timeline.py. Keep the local transcript with the page.
+const transcript=[
+  [2.1, "boy", "海马卷卷是什么？"],
+  [6.0, "mom", "你是怎么知道海马卷卷的？"],
+  [8.85, "mom", "你又偷看我手机了？"],
+  [12.0, "boy", "你看啊，"],
+  [13.1, "boy", "一开始是那个写小说的网站，"],
+  [16.0, "boy", "然后是写回忆录的小程序，"],
+  [19.1, "boy", "然后又是 Life Mem，"],
+  [21.45, "boy", "今天又冒出来一个海马卷卷。"],
+  [24.9, "boy", "你能不能坚持一下啊？"],
+  [27.5, "boy", "不要这么半途而废。"],
+  [32.2, "mom", "其实……"],
+  [33.55, "mom", "还有一个更新的呢。"],
+  [36.0, "mom", "我开始做一个视频版的生活小剧场了。"]
+];
+const $=id=>document.getElementById(id);
+const config=location.protocol==='file:' ? null : JSON.parse($('editor').textContent || 'null');
+const lines=config?.lines ?? transcript.map(([start,role,text],i)=>({index:i+1,start,role,text}));
+const names={mom:'妈妈',boy:'小孩哥'};
+const seconds=config?.seconds ?? 45;
+const player=$('player');
+const tracks=new Map();
+let current=null, version=0, blob='';
+let loadCue=null;
+
+$('cast').src=config ? '/duo.png' : '../../../assets/portraits/renders/duo.png';
+document.querySelectorAll('.pic').forEach(node=>{
+  node.style.backgroundImage='url("'+$('cast').src+'")';
+});
+$('line-label').textContent='点击听精剪 · '+lines.length+' 句';
+function playbackState(){
+  const playing=!player.paused && !player.ended;
+  for(const [button,track] of tracks){
+    const active=track===current;
+    button.classList.toggle('playing',active && playing);
+    button.setAttribute('aria-current',String(active));
+    button.setAttribute('aria-label',(active && playing ? '暂停' : '播放')+track.description);
+  }
+  $('full-label').textContent=($('full').classList.contains('playing')?'暂停':'听整集')+' · '+seconds+' 秒';
+}
+player.onplay=player.onpause=player.onended=playbackState;
+player.onerror=()=>{
+  $('status').textContent='未能读取这段录音，请确认本集的 audio 目录和音频文件仍在原处。';
+};
+function play(track,start=true){
+  version++;
+  $('status').textContent='';
+  if(current!==track){
+    player.pause();
+    if(blob) URL.revokeObjectURL(blob);
+    current=track;
+    blob=track.src.startsWith('blob:')?track.src:'';
+    player.src=track.src;
+    $('take').textContent=track.label;
+    $('save').href=track.src;
+    $('save').download=track.filename;
+  }
+  playbackState();
+  if(!start)return;
+  if(!player.paused){player.pause();return}
+  player.play().catch(e=>{
+    if(current===track && e.name==='NotAllowedError')$('status').textContent='点击播放器中的播放键试听。';
+  });
+}
+function register(button,src,label,filename,cue){
+  const track={src,label,filename,description:cue ? names[cue.role]+'　'+cue.text : label};
+  tracks.set(button,track);
+  button.onclick=()=>{
+    if(cue && loadCue)loadCue(cue);
+    play(track);
+  };
+}
+register($('full'),config ? '/episode.wav':'../audio/mix.wav','双人对白 · '+seconds+' 秒','又是被小孩哥数落的一天.wav');
+for(const [id,name] of [['xiaobei','晓北'],['xiaoyi','晓伊']]){
+  const pair=name+'和云夏';
+  register($(id),config ? '/audition/'+id:'../audio/试戏/'+pair+'.mp3',pair+' · 试戏',pair+'.mp3');
+}
+for(const cue of lines){
+  const row=document.createElement('button'),index=String(cue.index).padStart(2,'0');
+  row.className='line';row.dataset.index=cue.index;
+  const time=document.createElement('time'),name=document.createElement('b'),label=document.createElement('span');
+  name.className=cue.role;name.textContent=names[cue.role];label.textContent=cue.text;
+  time.textContent='00:'+String(Math.round(cue.start)).padStart(2,'0');
+  row.append(time,name,label);$('list').append(row);
+  register(row,config ? '/line/'+cue.index:'../audio/lines/'+index+'.wav',
+    names[cue.role]+' · 第 '+index+' 句精剪',index+'-'+names[cue.role]+'.wav',cue);
+}
+
+function enableEditor({voices,defaults}){
+  document.title='生活小剧场 · 双人配音';
+  $('panel').append($('editor-template').content.cloneNode(true));
+  $('launcher').hidden=$('mode').hidden=true;
+  $('back').hidden=false;
+  function showEditor(visible){
+    $('comparison').hidden=visible;
+    $('panel').hidden=$('usage').hidden=!visible;
+  }
+  $('show-trials').onclick=()=>showEditor(false);
+  $('back').onclick=()=>showEditor(true);
+  showEditor(true);
+
+  const selected={...defaults};
+  const words=$('words'), rate=$('speed'), generate=$('generate');
+  const recent={mom:lines.find(l=>l.role==='mom'),boy:lines.find(l=>l.role==='boy')};
+  let role='boy';
+  function update(){
+    version++;
+    $('status').textContent='';
+    $('count').textContent=words.value.length+' / 600';
+    $('readout').textContent=(1+Number(rate.value)/100).toFixed(2)+' ×';
+  }
+  function choose(id){
+    role=id;
+    $('mom-name').textContent=voices.mom[selected.mom];
+    for(const id of ['boy','mom']) $(id).setAttribute('aria-pressed',id===role);
+    update();
+  }
+  loadCue=cue=>{
+    recent[cue.role]=cue;
+    words.value=cue.text;
+    rate.value=cue.rates[selected[cue.role]];
+    choose(cue.role);
+  };
+  function switchRole(next){
+    if(next!==role && words.value===recent[role].text){
+      loadCue(recent[next]);
+      play(tracks.get($('list').children[recent[next].index-1]),false);
+    }else choose(next);
+  }
+  for(const [id,name] of Object.entries(voices.mom)){
+    const label=document.createElement('label'),radio=document.createElement('input');
+    radio.type='radio';radio.name='voice';radio.value=id;radio.checked=id===selected.mom;
+    const caption=document.createElement('span');caption.textContent=name;
+    radio.onclick=()=>{
+      if(selected.mom===id && role==='mom')return;
+      selected.mom=id;
+      const cue=lines.find(l=>l.role==='mom' && l.text===words.value);
+      if(cue)rate.value=cue.rates[id];
+      switchRole('mom');
+    };
+    label.append(radio,caption);$('voices').append(label);
+  }
+  $('boy-name').textContent=voices.boy[selected.boy]+' · 男童声';
+  for(const id of ['boy','mom']) $(id).onclick=()=>switchRole(id);
+  words.oninput=rate.oninput=update;
+  generate.onclick=async()=>{
+    const text=words.value.trim();
+    if(!text){$('status').textContent='先输入一句台词。';words.focus();return}
+    const at=version, voice=selected[role], name=voices[role][voice].split(' · ')[0];
+    player.pause();generate.disabled=true;generate.lastElementChild.textContent='正在配音…';
+    $('status').textContent='';
+    try{
+      const result=await fetch('/speak',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,voice,text,rate:Number(rate.value)})});
+      if(!result.ok)throw Error();
+      const sound=await result.blob();
+      if(at===version)play({src:URL.createObjectURL(sound),label:name+' · 新试读',filename:names[role]+'-'+name+'.mp3'});
+    }catch(e){if(at===version)$('status').textContent='未能生成这句配音，请检查网络和语音服务。'}
+    finally{generate.disabled=false;generate.lastElementChild.textContent='生成配音'}
+  };
+  loadCue(lines[0]);
+}
+if(config)enableEditor(config);
+play(tracks.get(config ? $('list').firstElementChild:$('full')),false);
+</script>
+</html>

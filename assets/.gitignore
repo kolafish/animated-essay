@@ -1,0 +1,12 @@
+# Only the approved artwork, scene builds and their inputs are shared.
+.DS_Store
+__pycache__/
+*.py[cod]
+.ruff_cache/
+*.blend[0-9]*
+*.blend@
+/references/
+/music/aosen-walk/
+/scenes/aosen-winter/work/
+/scenes/aosen-winter/*.jpg
+!/scenes/aosen-winter/preview.jpg

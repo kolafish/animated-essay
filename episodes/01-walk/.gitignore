@@ -1,0 +1,32 @@
+# Local tools and intermediate output
+.DS_Store
+/.env-blender/
+/.venv/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+.ruff_cache/
+*.blend[0-9]*
+*.blend@
+/frames/
+/cache/
+*.zip
+/*.blend
+
+# Raw takes, legacy auditions and mixes regenerated from the selected lines
+/audio/raw/
+/audio/*.wav
+!/audio/bed.wav
+/audio/*.mp3
+/audio/link_voice.py
+/audio/test_link_voice.py
+/audio/配音.command
+/audio/小孩哥台词.txt
+/casting.html
+/source/mix_dialogue.py
+
+# Movies stay local. Only the final contact sheets and subtitles are shared.
+/video/*.mp4
+/layers/title-49[5-9].png
+/layers/title-500.png
