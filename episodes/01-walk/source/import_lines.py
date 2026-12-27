@@ -3,8 +3,9 @@
     .venv/bin/python episodes/01-walk/source/import_lines.py take.m4a
     .venv/bin/python episodes/01-walk/source/import_lines.py 01.wav 02.wav ... 08.wav
 
-For a continuous take with ambiguous pauses, pass seven cut times in seconds
-after --cuts. No speech recognition, voice generation, or network access.
+Run make.py prepare first. This 45-second rehearsal uses the source clock
+and writes to cache/import-lines. For a continuous take with ambiguous
+pauses, pass seven cut times in seconds after --cuts. No network access.
 """
 
 import argparse
@@ -19,6 +20,7 @@ import numpy as np
 from timeline import CUES, DURATIONS, FPS, FRAMES
 
 AUDIO = Path(__file__).resolve().parents[1] / "audio"
+CACHE = AUDIO.parent / "cache"
 sys.path.insert(0, str(AUDIO))
 from dialogue import LEVELS_DB, align, ffmpeg, short_rms
 from soundtrack import SR, gain, pan, sample
@@ -197,16 +199,10 @@ def read_stereo(name):
 
 
 def mix(boy):
-    time = np.arange(LENGTH) / SR
-    envelope = np.ones(LENGTH)
-    for a, b, _, _ in CUES:
-        level = gain(-2.5 if a > 30 else -1.5)
-        envelope = np.minimum(
-            envelope, np.interp(time, [a - 0.2, a, b, b + 0.35], [1, level, level, 1])
-        )
-    mom = "mom-reading.wav" if (AUDIO / "mom-reading.wav").exists() else "mom-dialogue.wav"
-    both = boy + read_stereo(mom)
-    full = both + read_stereo("bed.wav") * envelope[:, None]
+    # The source mix already includes the park, ducking and timed effects.
+    if not (AUDIO / "source-mom-mix.wav").is_file():
+        raise ValueError("请先运行 make.py prepare，生成 45 秒的妈妈对词版。")
+    full = boy + read_stereo("source-mom-mix.wav")
     return full * min(1.0, gain(-1.6) / np.max(abs(full)))
 
 
@@ -236,9 +232,14 @@ def main():
         help="手动指定相邻两句之间的秒数位置",
     )
     parser.add_argument(
-        "--out", type=Path, default=AUDIO, help="输出到指定目录，默认本集 audio"
+        "--out",
+        type=Path,
+        default=CACHE / "import-lines",
+        help="45 秒试音输出目录，默认本集 cache/import-lines",
     )
     args = parser.parse_args()
+    if args.out.resolve() in (AUDIO.resolve(), (CACHE / "mix-cut").resolve()):
+        parser.error("请另选试音目录，以免覆盖定稿音频和口型。")
     if len(args.recordings) not in (1, len(INDICES)):
         parser.error("请传入一段包含八句话的录音，或八个按顺序排列的文件。")
     paths = {file.resolve() for file in args.recordings}
@@ -250,6 +251,7 @@ def main():
     try:
         boy = render_boy(split(args.recordings, args.cuts))
         export(args.out, boy, mix(boy), mouth(boy))
+        print(f"45 秒试音和口型已保存到 {args.out}")
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
 

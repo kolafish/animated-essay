@@ -11,22 +11,16 @@ import numpy as np
 from acting import between, distance_time, ease, heading, kpose, loc, rot
 from mathutils import Euler
 from mathutils import Vector as V
-from studio import group, key, link, mat
+from studio import group, key, link, mat, rgb
 from timeline import CUES, FPS, FRAMES, OPEN_END, OPEN_START
 
 EP = Path(__file__).resolve().parents[1]
-ASSET = EP.parents[1] / "assets/portraits/winter-pair.blend"
-NAMES = ["01 • 妈妈", "02 • 小孩哥"]
 
 
 def load_people():
-    with bpy.data.libraries.load(str(ASSET), link=False) as (src, dst):
-        assert all(n in src.collections for n in NAMES)
-        dst.collections = NAMES
-    for c in dst.collections:
-        bpy.context.scene.collection.children.link(c)
-        c.instance_offset = (0, 0, 0)
-    return dst.collections
+    from portrait_rig import face_rig
+
+    return face_rig.append_cast()
 
 
 def point(mom, x, d, y):
@@ -206,36 +200,69 @@ def legs(mom, root, lower, bones):
     return bind, pose
 
 
-def tuck_cuffs(outer, mom):
-    # The portrait uses short skin-coloured plugs for the pocket pose.
-    # Carry the folded fabric into the opening instead. The boy has separate
-    # articulated hands and ribbed inner cuffs that appear as he reaches out.
-    for ob in outer.children:
-        if ob.name.startswith("腕部 · "):
-            ob.hide_render = True
-            ob.hide_viewport = True
-        if not mom or not ob.name.startswith("袖子 · "):
+def pocket_sleeve(ob, right):
+    """Turn the last rows of the down sleeve into a straight cuff above the welt."""
+    me = ob.data
+    scale = 1.68 / 1506
+    coords = np.empty((len(me.vertices), 3), dtype="f")
+    me.vertices.foreach_get("co", coords.ravel())
+    original = coords.copy()
+    for ring in np.split(coords, np.flatnonzero(np.diff(coords[:, 2])) + 1):
+        center = ring.mean(axis=0)
+        y = 1518 - (center[2] + ob.location.z) / scale
+        if y < 603:
             continue
-        right = ob.name.startswith("袖子 · 右")
-        scale = 1.68 / 1506
+        close = ease(y, 675, 765)
+        ring[:, :2] = center[:2] + (ring[:, :2] - center[:2]) * (1 - 0.28 * close)
+        ring[:, 0] += (74 if right else -59) * scale * ease(y, 638, 779)
+        ring[:, 1] += (28 if right else 37) * scale * ease(y, 723, 785)
+        # Fold the rolled edge back into the sleeve, leaving a narrow slot
+        # between the stitched edge and the lip of the pocket.
+        ring[:, 2] += scale * (47 * ease(y, 603, 773) + 0.85 * max(0, y - 765))
+    me.vertices.foreach_set("co", coords.ravel())
+    pigment = me.attributes["Pigment"]
+    weights = np.empty(len(coords), dtype="f")
+    pigment.data.foreach_get("value", weights)
+    y = 1518 - (original[:, 2] + ob.location.z) / scale
+    pigment.data.foreach_set("value", weights * (1 - soft((y - 684) / 56)))
+    me.update()
+    return original
+
+
+def tuck_cuffs(outer, mom, skin):
+    for ob in outer.children:
+        if not ob.name.startswith("腕部 · "):
+            continue
+        if not mom:
+            ob.hide_render = ob.hide_viewport = True
+            continue
+        # The hand disappears *behind* the flap near row 740 of the coat.
+        # Follow its sloping surface with the wrist rather than ending the
+        # white sleeve in front of it. The two pockets have different depths.
+        right = ob.name.startswith("腕部 · 右")
         me = ob.data
-        coords = np.empty((len(me.vertices), 3), dtype="f")
-        me.vertices.foreach_get("co", coords.ravel())
-        x, _, z = ((coords + np.array(ob.location)) / scale).T
-        y = 1518 - z
-        # Remove the printed sliver of skin on the turned edge as well.
-        pigment = me.attributes["Pigment"]
-        weights = np.empty(len(coords), dtype="f")
-        pigment.data.foreach_get("value", weights)
-        qx, qy = (334, 782) if right else (661, 767)
-        dist = np.hypot((x + 490 - qx) / 30, (y - qy) / 22)
-        weights *= soft((dist - 0.87) / 0.37)
-        pigment.data.foreach_set("value", weights)
-        tuck = soft((y - (748 if right else 735)) / (55 if right else 67))
-        coords[:, 0] += scale * (55 if right else -44) * tuck
-        coords[:, 1] += scale * (62 if right else 54) * tuck**2
-        me.vertices.foreach_set("co", coords.ravel())
+        pts = np.empty((len(me.vertices), 3), dtype="f")
+        me.vertices.foreach_get("co", pts.ravel())
+        rows = np.split(pts, np.flatnonzero(np.diff(pts[:, 2])) + 1)
+        for i, ring in enumerate(rows):
+            t = i / (len(rows) - 1)
+            y = 695 + 70 * t
+            x = 375 + 19 * t if right else 625 - 16 * t
+            d = (-121 if right else -96) + 36 * ease(y, 725, 754)
+            local = ring - ring.mean(axis=0)
+            local[:, 1] += local[:, 0] * (-0.41 if right else 0.76)
+            ring[:] = local + np.array(point(True, x, d, y) - ob.location)
+        me.vertices.foreach_set("co", pts.ravel())
+        tint = me.color_attributes.new(
+            name="掌心与指尖", type="FLOAT_COLOR", domain="POINT"
+        )
+        tint.data.foreach_set(
+            "color", np.tile(np.array(rgb("eead8c"), dtype="f"), len(pts))
+        )
+        ob.active_material = skin
         me.update()
+    if mom:
+        pocket_sleeve(find(outer.children, "袖子 · 右"), True)
 
 
 def uncover_pockets(outer):
@@ -426,14 +453,157 @@ def arms(outer, root, bones, skin):
     return bind, pose
 
 
+def confession(outer, root, bones, skin):
+    """A small gap between finger and thumb on 还有一个更新的呢."""
+    shoulder = point(True, 641, 8, 450)
+    elbow = point(True, 666, 4, 618)
+    wrist = point(True, 610, -43, 781)
+    upper, lower = "左 · 上臂", "左 · 前臂"
+    bones[upper] = (shoulder, elbow)
+    bones[lower] = (elbow, wrist)
+    sleeve = find(outer.children, "袖子 · 左")
+    rest_wrist = find(outer.children, "腕部 · 左")
+    rows = pocket_sleeve(sleeve, False)
+    # Release the fold in the tucked sleeve. In the raised pose the fabric
+    # runs along the forearm, with each ring normal to the bone.
+    sleeve.shape_key_add(name="插兜")
+    release = sleeve.shape_key_add(name="抽手 · 展袖")
+    axis = wrist - elbow
+    align = np.array(V((0, 0, -1)).rotation_difference(axis).to_matrix()).T
+    length = rows[:, 2].min() + sleeve.location.z - elbow.z
+    for ring in np.split(rows, np.flatnonzero(np.diff(rows[:, 2])) + 1):
+        center = ring.mean(axis=0)
+        depth = (center[2] + sleeve.location.z - elbow.z) / length
+        if depth > 0:
+            target = elbow.lerp(wrist, depth) - sleeve.location
+            flat = (ring - center) @ align
+            ring += ease(depth, 0, 0.36) * (flat + np.array(target) - ring)
+    release.data.foreach_set("co", rows.ravel())
+    hand, fingers = handshape.rig(root, 1, skin, name="左手 · 一点点")
+    cuff = act.lathe(
+        "左腕 · 羊毛内袖",
+        [
+            (-0.082, 0.027, 0.025),
+            (-0.060, 0.040, 0.037),
+            (-0.036, 0.038, 0.035),
+            (-0.016, 0.036, 0.031),
+            (-0.006, 0.036, 0.031),
+            (-0.002, 0.034, 0.028),
+            (-0.003, 0.025, 0.017),
+        ],
+        sleeve.active_material,
+        root,
+        48,
+        1,
+    )
+    knit = cuff.data.attributes.new("Quilting", "FLOAT", "POINT")
+    knit.data.foreach_set("value", np.full(len(cuff.data.vertices), 0.90, dtype="f"))
+
+    def bind(skeleton):
+        sleeve.parent = root
+        flex(sleeve, skeleton.obj, (upper, lower), elbow.z, 0.204)
+
+    def pose(f, t, skeleton, rotation, offset):
+        # Clear the pocket, hesitate, then narrow the gap on 更新.
+        lift = between(t, 32.30, 33.53, 35.13, 35.94)
+        release.value = ease(lift, 0, 0.48)
+        key(release, "value", f)
+        # A small preparation, one downward accent on 更新 (frame 415)
+        # and a slower rebound. Let the wrist lead the fingertip by a frame.
+        pinch = between(t, 33.52, 34.12, 34.93, 35.48)
+        prep = between(t, 33.80, 34.19, 34.22, 34.46)
+        tap = between(t, 34.22, 34.44, 34.49, 34.84)
+        point_beat = between(t, 34.30, 34.50, 34.54, 34.80)
+        relax = ease(t, 34.80, 35.21)
+        settle = between(t, 33.39, 33.72, 33.93, 34.30)
+        target = V(
+            (
+                0.220 + 0.010 * pinch + 0.006 * tap,
+                -0.248 - 0.008 * prep + 0.006 * tap,
+                1.218 - 0.012 * settle + 0.005 * prep - 0.010 * tap - 0.005 * relax,
+            )
+        )
+        arc = sin(pi * lift)
+        a = rotation @ shoulder + offset
+        # Enter and leave on the right of the caption, then fold in toward
+        # the collar. Keep the elbow close while clearing the pocket.
+        outward = 0.052 + 0.134 * ease(lift, 0.42, 0.80)
+        b = wrist.lerp(target, lift) + V((outward, -0.130, -0.040)) * arc
+        b = rotation @ b + offset
+        joint = act.joint(a, b, 0.223, V((0.32, -0.14, -1)))
+        e = (rotation @ elbow + offset).lerp(joint, lift)
+        forearm = (b - e).normalized()
+        skeleton.move(f, upper, a, e)
+        skeleton.move(f, lower, e, b - 0.036 * forearm * lift)
+        rest_wrist.hide_render = rest_wrist.hide_viewport = lift > 0
+        key(rest_wrist, "hide_render", f)
+        key(rest_wrist, "hide_viewport", f)
+        for obj in (hand, cuff):
+            obj.hide_render = obj.hide_viewport = lift == 0
+            key(obj, "hide_render", f)
+            key(obj, "hide_viewport", f)
+        if not lift:
+            return
+
+        # The wrist follows the forearm through the reach. Only turn the
+        # pinch in profile once it is high enough to clear the jacket.
+        angles = Euler(
+            (
+                -0.11 + 0.09 * pinch + 0.11 * tap - 0.05 * relax,
+                -0.04 + 0.06 * prep - 0.12 * tap - 0.05 * relax,
+                2.62 - 0.13 * pinch + 0.05 * prep - 0.09 * tap,
+            )
+        )
+        show = rotation @ angles.to_matrix()
+        tip = (rotation @ V((-0.42, 0.26, -0.87))).lerp(forearm, ease(lift, 0.1, 0.48))
+        direction = tip.lerp(show.col[2], ease(lift, 0.42, 0.95))
+        orient = show.col[2].rotation_difference(direction).to_matrix() @ show
+        kpose(hand, f, b, orient.to_euler("XYZ", hand.rotation_euler))
+        cuff_axis = forearm.to_track_quat("Z", "Y")
+        kpose(cuff, f, b, cuff_axis.to_euler("XYZ", cuff.rotation_euler))
+        index = 0.32 + 0.029 * pinch - 0.042 * prep + 0.073 * point_beat + 0.035 * relax
+        fingers(f, [0.50 + 0.025 * pinch, index, 0.87 + 0.03 * tap, 0.92, 0.97])
+
+    return bind, pose
+
+
+def drape(hair, outer):
+    """Let only the roots follow the head, with the lengths resting on the hood."""
+    bpy.context.view_layer.update()
+    rest = outer.matrix_world.inverted()
+    for strand in hair.children:
+        if not strand.name.startswith(("后发 · ", "长发 · ")):
+            continue
+        coords = np.empty((len(strand.data.vertices), 3), dtype="f")
+        strand.data.vertices.foreach_get("co", coords.ravel())
+        height = coords[:, 2] + strand.location.z
+        # Start below the lobes so turning never draws hair across an ear.
+        # The hood rises to 84 mm below the head pivot.
+        weight = np.rint(100 * soft((-0.006 - height) / 0.090)).astype(int)
+        group = strand.vertex_groups.new(name="搭肩")
+        for level in np.unique(weight):
+            if level:
+                ids = np.flatnonzero(weight == level).tolist()
+                group.add(ids, int(level) / 100, "REPLACE")
+        hold = strand.modifiers.new("随帽摆动", "HOOK")
+        hold.object = outer
+        hold.vertex_group = group.name
+        hold.falloff_type = "NONE"
+        hold.matrix_inverse = rest @ strand.matrix_world
+
+
 def actor(mom, collection, skin, track=None, rehearse=False):
     root = next(o for o in collection.objects if not o.parent)
     root.location = (0, 0, 0)
     head = find(root.children, "A ·")
+    # Release the portrait's weight shift before binding the walking boots.
+    from portrait_rig import face_rig
+
+    face_rig.rest_pose(head)
     hair = find(head.children, "B ·")
     outer = find(root.children, "C ·")
     lower = find(root.children, "D ·")
-    tuck_cuffs(outer, mom)
+    tuck_cuffs(outer, mom, skin)
     if rehearse:
         face = lambda *args: None
     else:
@@ -451,12 +621,12 @@ def actor(mom, collection, skin, track=None, rehearse=False):
     head.location = neck - pivot
     bones = {}
     bind, step = legs(mom, root, lower, bones)
-    if not mom:
-        fit, gesture = arms(outer, root, bones, skin)
+    fit, gesture = (confession if mom else arms)(outer, root, bones, skin)
     skeleton = Skeleton(root, bones)
     bind(skeleton)
-    if not mom:
-        fit(skeleton)
+    fit(skeleton)
+    if mom:
+        drape(hair, outer)
 
     def pose(f, t):
         u = distance_time(t, mom)
@@ -470,18 +640,18 @@ def actor(mom, collection, skin, track=None, rehearse=False):
         lean = (
             between(t, 7.6, 9.4, 11, 12.2) + between(t, 32, 33.4, 39, 40) if mom else 0
         )
-        side = 0.016 * tilt + 0.048 * lean
+        settle = ease(t, end - 0.43, end + 0.28)
+        side = 0.016 * tilt + 0.048 * lean + (-0.025 if mom else 0.021) * settle
         shift = V((side, 0, -drop + 0.0036 * sin(3.55 * t)))
         angles = (
-            0.012 - 0.02 * lean,
-            0.014 * lean + 0.009 * tilt,
+            0.012 - 0.02 * lean + (0 if mom else 0.026),
+            0.014 * lean + 0.009 * tilt + (0.033 if mom else -0.024) * settle,
             0.024 * tilt + 0.041 * lean,
         )
         kpose(torso, f, pivot + shift, angles)
         step(f, t, skeleton, shift, u, walk)
-        if not mom:
-            turn = Euler(angles).to_matrix()
-            gesture(f, t, skeleton, turn, pivot + shift - turn @ pivot)
+        turn = Euler(angles).to_matrix()
+        gesture(f, t, skeleton, turn, pivot + shift - turn @ pivot)
 
         def react(f, t, blink, talk, smile, brow, x, z):
             if track and track[f - 1] is not None:

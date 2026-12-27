@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 import skia as sk
 import verify_cut
 from export import EP, SIZE, VIDEO, strips, wait_for_frame
-from timeline import FPS, FRAMES, SUBFRAMES
+from exposures import exposure
+from timing import OUTPUT_FPS, OUTPUT_FRAMES
 
 PLATE = EP / "plates/aosen.mp4"
 QUICK = VIDEO / "aosen-quick.mp4"
@@ -25,14 +26,17 @@ def poses(wait):
             wait_for_frame(path, frame)
         return path.read_bytes()
 
-    for f in range(1, FRAMES + 1):
-        pose = read("f", f)
+    previous = None
+    for i in range(OUTPUT_FRAMES):
+        item = exposure(i)
+        if item != previous:
+            pose = read(*item)
+            previous = item
         yield pose
-        yield read("g", f) if f in SUBFRAMES else pose
 
 
 def overlays():
-    # Each overlay holds for two output frames, including during the hand insert.
+    # Sample the same source exposure as the plate, even across speed changes.
     rows = strips()
     if rows is None:
         raise FileNotFoundError(EP / "layers/strips.json")
@@ -46,7 +50,8 @@ def overlays():
             canvas.drawImage(sk.Image.open(str(EP / "layers" / name)), 0, 0)
         return bytes(surface.makeImageSnapshot().encodeToData(sk.kPNG, 100))
 
-    for f in range(1, FRAMES + 1):
+    for i in range(OUTPUT_FRAMES):
+        _, f = exposure(i)
         yield flatten(tuple(r["file"] for r in rows if r["first"] <= f < r["end"]))
 
 
@@ -57,7 +62,7 @@ def encode(filename, *, bake, wait=False):
         "-f",
         "image2pipe",
         "-framerate",
-        str(FPS * (2 if bake else 1)),
+        str(OUTPUT_FPS),
         "-vcodec",
         "png",
         "-i",
@@ -94,7 +99,7 @@ def encode(filename, *, bake, wait=False):
         "-crf",
         "16",
         "-g",
-        str(4 * FPS),
+        str(2 * OUTPUT_FPS),
         "-pix_fmt",
         "yuv420p",
         "-colorspace",
@@ -121,8 +126,8 @@ def check_plate(path):
     (video,) = json.loads(info)["streams"]
     if (
         (video["width"], video["height"]) != SIZE
-        or int(video["nb_frames"]) != FRAMES * 2
-        or video["avg_frame_rate"] != f"{FPS * 2}/1"
+        or int(video["nb_frames"]) != OUTPUT_FRAMES
+        or video["avg_frame_rate"] != f"{OUTPUT_FPS}/1"
     ):
         raise ValueError("底片画幅、帧数或帧率不符")
 

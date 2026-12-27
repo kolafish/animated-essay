@@ -667,7 +667,8 @@ def expression(f, t, head, face, mom, shift, tilt, lean):
             + between(t, 8.4, 9.2, 11.5, 12.1)
             + between(t, 23.1, 23.9, 29.9, 30.5)
             + between(t, 34, 34.8, 39.4, 39.88)
-            + between(t, 42.14, 42.64, 43.92, 44.65)
+            # After counting to five, hold her gaze through the title cut.
+            + ease(t, 42.14, 42.64)
         )
         palm = between(t, 12, 12.86, 22.94, 23.57) + between(
             t, 39.32, 39.94, 42.13, 42.44
@@ -675,13 +676,12 @@ def expression(f, t, head, face, mom, shift, tilt, lean):
         yaw = -32 * glance + 6 * palm
         pitch = -13 * glance + 17 * palm + 4 * between(t, 27.3, 27.8, 28, 28.5)
         smile = -0.13 - 0.26 * between(t, 17, 22, 30, 32) - 0.25 * ease(t, 37.5, 39.5)
-        smile += 0.73 * ease(t, 42.29, 42.76)
         smile += 0.38 * between(t, 2.32, 2.98, 3.37, 4.12)
         brow = (
             0.87 * between(t, 1.9, 2.5, 4.3, 5)
             - 0.58 * between(t, 18, 24, 29.7, 31)
             + ease(t, 36.4, 38.3)
-            - 0.66 * ease(t, 42.32, 42.76)
+            - 0.96 * ease(t, 42.32, 42.76)
         )
         # On "今天…又" he checks that she is still listening. Then look
         # up, wait for a reply, and deliver the verdict with a straight face.

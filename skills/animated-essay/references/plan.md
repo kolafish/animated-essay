@@ -10,16 +10,19 @@
 
 | 需求 | 文件及注意事项 |
 | --- | --- |
-| 奥森冬装母子 | `assets/portraits/winter-pair.blend` 的集合 `01 • 妈妈`、`02 • 小孩哥`。对照 `assets/portraits/renders/duo.png`、`pair.png`。圆润脸、自然闭唇、棕色卷发。妈妈白羽绒服、黑 skinny、米黄雪地靴。孩子短黑发、深蓝外套。 |
-| 妈妈换装 | `assets/portraits/wardrobe.blend` 与 `wardrobe.md`。00 猫咪卫衣、01 条纹针织、02 橄榄绿工装裤、03 麻花开衫、04 白羽绒服。头部网格共享，单套变形先复制数据。生活装是静姿，另做所需绑定。孩子当前三维成套冬装可用，换季先适配。 |
+| 奥森冬装母子 | `assets/portraits/winter-pair.blend` 的集合 `01 • 妈妈`、`02 • 小孩哥`。对照 `assets/portraits/renders/pair.png` 的站姿和 `duo.png` 的近景。妈妈斜分长发、耳前清爽、鼻梁两颊有浅雀斑，戴金环，穿浅杏色羊羔绒领白羽绒服、黑色紧身裤和米黄雪地靴。孩子松肩、眼睑放松，短眉上方两颗小痘，深蓝羽绒服里露出单层姜黄摇粒绒领。 |
+| 角色插图 | `assets/characters/` 中的 `mother-front.png`、`son-front.png` 和 `son-winter.png` 等是定稿透明图。`son.png` 保留早期二维设计，`son-outfits/01-navy-parka.png` 是三维建模所需的原始贴图。发布定妆图时保留这两份输入。 |
+| 妈妈换装 | `assets/portraits/wardrobe.blend` 与 `wardrobe.md`。00 猫咪卫衣、01 条纹针织、02 橄榄绿工装裤、03 麻花开衫、04 白羽绒服。脸壳、发型和金环共享，眉眼、视线和口型可独立表演。日常装的身体是静姿，按镜头绑定。孩子当前三维成套冬装可用，换季先适配。 |
 | 冬天的奥森 | `assets/scenes/aosen-winter/aosen-winter.blend`。集合「冬天的奥森」「镜头与冬阳」，世界「北京 · 晴」。米制，脚底 Z=0，跑道横坐标见 park.track(y)。另排鸟群、乌鸦栖枝和近景草地显隐，移除旧时码。 |
 | 家中书房、餐厅、新场地 | `assets/scenes/home-study/` 和 `dining-room/` 是图片参考。沿用布局和配色，在新集另建可换机位的三维场景。单集新增造型和道具优先在本集验证。 |
 
-**冬装静态试位**　在独立的 bpy 进程运行。可将 pair 换为 mom 或 boy。输出 `cache/staging.blend` 和 `cache/staging.png`，反复运行会刷新这两个临时文件。该预览只验证资产、体型、比例及站位。
+**人物静态试位**　在独立的 bpy 进程运行。默认冬装。加 `--look 0`、`--look 1`、`--look 2` 或 `--look 3` 试妈妈的四套日常装。可将 pair 换为 mom 或 boy。输出 `cache/staging.blend` 和 `cache/staging.png`，反复运行会刷新这两个临时文件。该预览只验证资产、体型、比例及站位。
 
 ```sh
 "$ROOT/episodes/01-walk/.env-blender/bin/python" "$SKILL/scripts/staging.py" "$EP" --cast pair
 ```
+
+需要比较新旧定妆时，固定布光和机位。先看母子同框与全身，再分别看两人的正面、斜侧和正侧，共八组。保留母版的斜站姿和发尾绑定。为行走镜头复位的步骤见[新集三维](production.md#新集三维)。
 
 ## 给程序的分镜格式
 
@@ -43,4 +46,5 @@
 - 默认 1920×1080。其他画幅加 `"size": [1080, 1920]` 等，从构图就按实际画幅设计。
 - 12 fps，第一帧是 0 秒。每镜只填最后一帧（含），下镜紧接。活动镜头 `smooth` 为 true，会列出需在 Blender 额外渲染的半帧，排除每镜最后一帧。人物表演、摄像机、灯光和声效细节补在 action 或当集分镜记录。
 - 台词为开始秒、结束秒（不含）、说话人、原话。对白可以先于画面。编译器用一条字幕轨，叠说时另做分轨口型和字幕。卡片为首帧、末帧（含）、文字、位置 left/center/right。默认限定在单镜头内，声像为 −0.20/0/+0.20。特殊跨切按本集单独编排。
+- 沿用两个母版时，角色键用 `mom` 和 `boy`，与面部控制器和排练音轨对应。修改语速后听完对话，再据 `timing.json` 的实读时长修订下一句入点和镜头停顿。保留必要的反应时间。
 - `build` 将校验后的 `分镜.md`、`timeline.py` 和 `episode.srt` 放入 `cache/compiled/`。字幕去掉句末逗号、句号，口播保留断句。修改 plan 后重跑。公开重建只用已核对的时间线与字幕副本，无需原文或私人目录。该步骤只安排时序，仍要实际制作声音、动画和图层。

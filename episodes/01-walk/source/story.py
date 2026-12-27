@@ -7,14 +7,13 @@ import acting
 import bpy
 import film
 import walkrig
-import winterlight
 from mathutils import Vector as V
+from portrait_rig import winterlight
 from studio import mat
 from timeline import (
     FRAMES,
     HAND_IN,
     HAND_OUT,
-    PAIRED_PROFILES,
     SIZE,
     SUBFRAMES,
     TITLE,
@@ -29,24 +28,11 @@ CHECK = EP / "cache" / "aosen"
 
 def portraits(s):
     cast = walkrig.load_people()
-    # In the paired profiles the hair covers the lobe. Occlude the stud
-    # through each cut without modifying the shared portrait collection.
-    (stud,) = [
-        o
-        for o in cast[0].all_objects
-        if o.name.startswith("金耳钉") and o.location.x < 0
-    ]
-    for shot in PAIRED_PROFILES:
-        for f in (shot.start - 1, shot.start, shot.stop - 1, shot.stop):
-            stud.hide_render = stud.hide_viewport = f in shot
-            for prop in ("hide_render", "hide_viewport"):
-                stud.keyframe_insert(data_path=prop, frame=f)
     s.view_settings.view_transform = "Standard"
     s.cycles.use_denoising = True
     s.cycles.denoising_use_gpu = True
     s.cycles.denoising_quality = "BALANCED"
     s.cycles.denoising_prefilter = "ACCURATE"
-    winterlight.groom()
     for m in bpy.data.materials:
         if m.name.startswith(("M • ", "B • ")):
             winterlight.portrait(m)
@@ -192,9 +178,15 @@ def main():
         s = bpy.data.scenes["01 · 冬天的奥森"]
         bpy.context.window.scene = s
     else:
-        s = film.set_scene(
-            args.test or range(1, FRAMES + 1), args.width, args.samples, portraits, lens
+        # Include the release pose of any puff visible in a sparse preview.
+        from breath import RELEASES
+
+        frames = (
+            sorted(set(args.test).union(RELEASES))
+            if args.test
+            else range(1, FRAMES + 1)
         )
+        s = film.set_scene(frames, args.width, args.samples, portraits, lens)
         s.render.filepath = "//frames/aosen/f"
         s.frame_set(32)
         if not args.test and not args.clip:

@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # The check command leaves a clean checkout untouched.
 from source.timeline import CUES, FRAMES, SECONDS, SIZE
+from source.timing import OUTPUT_FPS, OUTPUT_FRAMES, SAMPLE_RATE
 
 EP = Path(__file__).resolve().parent
 SOURCE = EP / "source"
@@ -19,7 +20,16 @@ PORTRAITS = EP.parents[1] / "assets" / "portraits"
 BLENDER = Path(
     os.environ.get("BLENDER_PYTHON", EP / ".env-blender/bin/python")
 ).expanduser()
-MIXES = ("mix.wav", "mom-mix.wav", "mom-reading.wav", "boy-dialogue.wav")
+MIXES = (
+    "mix.wav",
+    "mom-mix.wav",
+    "mom-reading.wav",
+    "boy-dialogue.wav",
+    "park.wav",
+    "fx-only.wav",
+    "source-mix.wav",
+    "source-mom-mix.wav",
+)
 CURVES = ("mouth.json", "mom-mouth.json")
 PREVIEW = (4, 62, 111, 194, 310, 364, 424, 495, 506, 533)
 
@@ -59,13 +69,25 @@ def check():
     if sum(row["channel"] == 3 for row in rows) != len(CUES):
         raise ValueError("字幕与对白数量不一致")
 
+    atlas = PORTRAITS / "textures/mouths.png"
+    if not atlas.is_file():
+        raise FileNotFoundError(
+            f"缺少嘴型图集，可运行 assets/portraits/face_rig/draw_mouths.py 生成 {atlas}"
+        )
+    with atlas.open("rb") as image:
+        header = image.read(24)
+    if header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        raise ValueError(f"嘴型图集格式无效 {atlas}")
+    width, height = (int.from_bytes(header[i : i + 4], "big") for i in (16, 20))
+    cell_w, cell_h = width // 8, height // 2
+    if not width or width % 8 or height % 2 or cell_w * 56 != cell_h * 92:
+        raise ValueError("嘴型图集应为两行八列，每格的宽高比为 92:56")
+
     if not (PORTRAITS / "winter-pair.blend").is_file():
         characters = PORTRAITS.parent / "characters"
         for path in (
             PORTRAITS / "studio.py",
-            PORTRAITS / "textures/mother-front.png",
             PORTRAITS / "textures/mother-outfits/04-white-parka.png",
-            characters / "son.png",
             characters / "son-outfits/01-navy-parka.png",
         ):
             if not path.is_file():
@@ -85,6 +107,23 @@ def prepare():
     run(sys.executable, "captions.py")
 
 
+def ready():
+    """Reject the 45-second working mix when the delivery files are needed."""
+    for name in MIXES:
+        path = AUDIO / name
+        if not path.is_file():
+            return False
+        count = (
+            SECONDS * SAMPLE_RATE
+            if name.startswith("source-")
+            else OUTPUT_FRAMES * SAMPLE_RATE // OUTPUT_FPS
+        )
+        with wave.open(str(path)) as track:
+            if track.getparams()[:4] != (2, 2, SAMPLE_RATE, count):
+                return False
+    return True
+
+
 def people():
     if not (PORTRAITS / "winter-pair.blend").is_file():
         run(BLENDER, PORTRAITS / "studio.py", "--save")
@@ -92,7 +131,7 @@ def people():
 
 def project():
     people()
-    if not all((AUDIO / name).is_file() for name in MIXES):
+    if not ready():
         prepare()
     run(BLENDER, "story.py")
     run(BLENDER, "edit.py", "--aosen", "--dubbed")
@@ -156,7 +195,7 @@ def main():
         print(EP / "cache/aosen")
     elif args.step == "clip":
         people()
-        if not (AUDIO / "mix.wav").is_file():
+        if not ready():
             prepare()
         values = list(map(str, args.span))
         run(BLENDER, "story.py", *gpu, "--clip", *values)
@@ -182,8 +221,10 @@ def main():
     elif args.step == "export":
         if not (EP / "aosen.blend").is_file():
             p.error("请先运行 project 和 render")
-        if not all((AUDIO / name).is_file() for name in MIXES):
+        if not ready():
             prepare()
+        run(sys.executable, "plate.py", "--bake")
+        run(BLENDER, "edit.py", "--aosen", "--dubbed", "--final")
         run(sys.executable, "export.py", "--aosen")
         run(sys.executable, "export.py", "--aosen", "--dubbed")
         run(sys.executable, "export.py", "--aosen", "--mom")

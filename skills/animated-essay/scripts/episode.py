@@ -86,6 +86,11 @@ def new(args):
         ):
             (work / name).mkdir(parents=True)
         (work / ".gitignore").write_text(IGNORE, encoding="utf8")
+        # Copy only the import adapter. Faces, materials and animation controls
+        # remain shared. No cues or reactions from the pilot are inherited.
+        adapter = episodes / "01-walk/source/portrait_rig.py"
+        if adapter.is_file():
+            shutil.copyfile(adapter, work / "source/portrait_rig.py")
         (cache / "story.txt").write_text(story, encoding="utf8")
         shutil.copyfile(root / "docs/单集检查表.md", cache / "检查表.md")
         for i, ref in enumerate(refs, 1):

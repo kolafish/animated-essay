@@ -13,9 +13,12 @@ from pathlib import Path
 import bpy
 
 import bmesh  # isort: skip
-import heads
 import numpy as np
 from mathutils import Vector
+
+import face_rig
+import heads
+from face_rig import winterlight
 
 ROOT = Path(__file__).resolve().parent
 # Keep the UV source plates separate from the published character renders.
@@ -28,14 +31,13 @@ COLORS = {}
 SECTIONS = ("heads", "tresses", "parkas", "trousers")
 HEIGHT = {True: 1.68, False: 1.434}
 ORIGIN = {True: (490, 1518), False: (489, 1514)}
-CENTRES = {True: -0.423, False: 0.423}
+CENTRES = {True: -0.345, False: 0.327}
 TEXTURES = {}
 
 
 def prepare_save():
     """Keep packed images tied to the source artwork, even after publishing PNGs."""
     plates = {path.name: path for path in REF.rglob("*.png")}
-    plates["son.png"] = CHARACTERS / "son.png"
     plates["01-navy-parka.png"] = CHARACTERS / "son-outfits" / "01-navy-parka.png"
     for image in bpy.data.images:
         if image.source != "FILE":
@@ -81,30 +83,23 @@ def group(collection, name):
     return c
 
 
-def picture(mom, face):
-    if (mom, face) not in TEXTURES:
-        source = REF if mom else CHARACTERS
+def picture(mom):
+    if mom not in TEXTURES:
         path = (
-            source / ("mother-front.png" if mom else "son.png")
-            if face
-            else source
-            / (
-                "mother-outfits/04-white-parka.png"
-                if mom
-                else "son-outfits/01-navy-parka.png"
-            )
+            REF / "mother-outfits/04-white-parka.png"
+            if mom
+            else CHARACTERS / "son-outfits/01-navy-parka.png"
         )
         im = bpy.data.images.load(str(path), check_existing=True)
         im.pack()
-        TEXTURES[mom, face] = im
-    return TEXTURES[mom, face]
+        TEXTURES[mom] = im
+    return TEXTURES[mom]
 
 
 def material(mom, section, color, rough, mode):
     index = (mom, section, color, round(rough, 2), mode)
     if index in COLORS:
         return COLORS[index]
-    face = mode in ("face", "eyes")
     ready = mode != "plain"
     gold = mode == "gold"
     bp = "M" if mom else "B"
@@ -130,7 +125,7 @@ def material(mom, section, color, rough, mode):
         tc = node("UVMap", -1090, 100)
         tc.uv_map = "Cut"
         pic = node("TexImage", -910, 300)
-        pic.image = picture(mom, False)
+        pic.image = picture(mom)
         pic.extension = "EXTEND"
         wire(tc.outputs[0], pic.inputs[0])
         original = pic.outputs["Color"]
@@ -140,21 +135,6 @@ def material(mom, section, color, rough, mode):
         alpha.operation = "MULTIPLY"
         wire(pic.outputs["Alpha"], alpha.inputs[0])
         wire(mask.outputs["Fac"], alpha.inputs[1])
-        if face:
-            tcface = node("UVMap", -1090, 660)
-            tcface.uv_map = "Likeness"
-            ref = node("TexImage", -855, 665)
-            ref.image = picture(mom, True)
-            ref.extension = "EXTEND"
-            interp = node("Attribute", -548, 660)
-            interp.attribute_name = "Identity"
-            wire(tcface.outputs[0], ref.inputs[0])
-            mix = node("MixRGB", -322, 530)
-            mix.label = "定稿五官与外轮廓"
-            wire(interp.outputs["Fac"], mix.inputs[0])
-            wire(original, mix.inputs[1])
-            wire(ref.outputs["Color"], mix.inputs[2])
-            original = mix.outputs[0]
         colors = node("MixRGB", -25, 235)
         colors.label = "边缘过渡"
         colors.inputs[1].default_value = base
@@ -162,63 +142,12 @@ def material(mom, section, color, rough, mode):
         wire(original, colors.inputs[2])
         wire(colors.outputs[0], p.inputs["Base Color"])
         wire(colors.outputs[0], p.inputs["Emission Color"])
-        if mom and face:
-            pigment = node("VertexColor", -134, 880)
-            pigment.layer_name = "Complexion" if mode == "face" else "Catchlight"
-            coat = node("MixRGB", 178, 566)
-            coat.label = "自然肤色与颊红" if mode == "face" else "眼神光"
-            wire(pigment.outputs["Alpha"], coat.inputs[0])
-            wire(colors.outputs[0], coat.inputs[1])
-            wire(pigment.outputs["Color"], coat.inputs[2])
-            wire(coat.outputs[0], p.inputs["Base Color"])
-            wire(coat.outputs[0], p.inputs["Emission Color"])
     else:
         p.inputs["Emission Color"].default_value = base
-    p.inputs["Emission Strength"].default_value = (
-        0.56 if face else 0.41 if not gold else 0.21
-    )
-    if section == "heads" and not gold:
-        # Extra occlusion on the jaw line and ear shell, retaining a soft fill.
-        shadow = node("AmbientOcclusion", -517, -390)
-        shadow.samples = 4
-        shadow.inputs["Distance"].default_value = 0.029
-        atten = node("Math", -32, -246)
-        atten.operation = "MULTIPLY_ADD"
-        wire(shadow.outputs["AO"], atten.inputs[0])
-        atten.inputs[1].default_value = 0.22
-        atten.inputs[2].default_value = 0.366 if face else 0.24
-        wire(atten.outputs[0], p.inputs["Emission Strength"])
+    p.inputs["Emission Strength"].default_value = 0.41 if not gold else 0.21
     if mode == "gold":
         p.inputs["Coat Weight"].default_value = 0.38
         p.inputs["Coat Roughness"].default_value = 0.165
-    if mode == "eyes":
-        p.inputs["Specular IOR Level"].default_value = 0.055
-    if section == "tresses":
-        p.inputs["Specular IOR Level"].default_value = 0.073
-        p.inputs["Roughness"].default_value = 0.53
-        attr = node("Attribute", -1165, -492)
-        attr.attribute_name = "Fiber"
-        noise = node("TexNoise", -942, -425)
-        wire(attr.outputs["Vector"], noise.inputs["Vector"])
-        noise.inputs["Scale"].default_value = 0.43
-        noise.inputs["Detail"].default_value = 1.75
-        factor = node("MapRange", -615, -480)
-        wire(noise.outputs["Fac"], factor.inputs["Value"])
-        for i, bound in enumerate([0.19, 0.82, 0.35, 1.51], 1):
-            factor.inputs[i].default_value = bound
-        tint = node("VectorMath", 178, 566)
-        tint.operation = "SCALE"
-        tint.inputs[0].default_value = base[:3]
-        if ready:
-            wire(colors.outputs[0], tint.inputs[0])
-        wire(factor.outputs[0], tint.inputs["Scale"])
-        wire(tint.outputs[0], p.inputs["Base Color"])
-        wire(tint.outputs[0], p.inputs["Emission Color"])
-        bump = node("Bump", 15, -350)
-        bump.inputs["Strength"].default_value = 0.25
-        bump.inputs["Distance"].default_value = 0.00055
-        wire(noise.outputs["Fac"], bump.inputs["Height"])
-        wire(bump.outputs[0], p.inputs["Normal"])
     if section == "parkas":
         if color in ("e9e3e5", "2e314c"):
             # Give the inferred back the tailoring and soft contact shading
@@ -248,6 +177,18 @@ def material(mom, section, color, rough, mode):
         noise = node("TexNoise", -550, -425)
         noise.inputs["Scale"].default_value = 510
         noise.inputs["Detail"].default_value = 2.1
+        if color == "f4d4a4":  # Shearling fibres below the modelled tufts.
+            coord = node("TexCoord", -815, -425)
+            wire(coord.outputs["Object"], noise.inputs["Vector"])
+            noise.inputs["Scale"].default_value = 230
+            noise.inputs["Roughness"].default_value = 0.67
+            tint = node("MixRGB", -220, 215)
+            tint.label = "米驼羊羔绒"
+            tint.inputs[1].default_value = linear("d7ad7b")
+            tint.inputs[2].default_value = linear("fff1cb")
+            wire(noise.outputs["Fac"], tint.inputs[0])
+            wire(tint.outputs[0], p.inputs["Base Color"])
+            wire(tint.outputs[0], p.inputs["Emission Color"])
         bump = node("Bump", 15, -350)
         bump.inputs["Strength"].default_value = 0.17
         bump.inputs["Distance"].default_value = 0.00042
@@ -259,6 +200,8 @@ def material(mom, section, color, rough, mode):
             item.select = False
         pic.select = True
         tree.nodes.active = pic
+    if gold:
+        winterlight.portrait(m)
     COLORS[index] = m
     return m
 
@@ -274,17 +217,6 @@ def uv(me, name, x, y, w, h, indices):
     layer.uv.foreach_set("vector", mapped[indices].ravel())
 
 
-def smile_uv(me, x, y, idx):
-    """Keep teeth out of the closed smile by splitting UVs at the lip contact."""
-    counts = np.empty(len(me.polygons), dtype="i")
-    me.polygons.foreach_get("loop_total", counts)
-    side = np.add.reduceat((y - heads.lip_line(x))[idx], np.cumsum(counts) - counts)
-    u, v = heads.soft_smile_uv(x[idx], y[idx], np.repeat(side < 0, counts))
-    layer = me.uv_layers.new(name="Likeness", do_init=False)
-    mapped = np.column_stack([u / 1254, 1.0 - v / 1254]).astype("f")
-    layer.uv.foreach_set("vector", mapped.ravel())
-
-
 class Dressing:
     def __init__(self, mom, root):
         self.mom = mom
@@ -292,15 +224,15 @@ class Dressing:
         self.top = group(root, "01 • 妈妈" if mom else "02 • 小孩哥")
         self.top.instance_offset = (CENTRES[mom], 0.0, 0.0)
         self.top.asset_mark()
-        self.top.asset_data.description = "冬日造型 / 可编辑静态网格 / 含原图 UV"
+        self.top.asset_data.description = "冬日造型 / 黏土脸 / 独立眉眼与八种口型"
         self.base = link(self.top, "妈妈" if mom else "小孩哥", None)
         self.base.empty_display_type = "CIRCLE"
         self.base.empty_display_size = 0.24
         self.base.location.x = CENTRES[mom]
         self.base["造型"] = "冬日 · 白色羽绒服" if mom else "冬日 · 藏蓝羽绒服"
         self.base["身高参考 m"] = HEIGHT[mom]
-        self.base["源文件"] = picture(mom, False).name
-        self.base["五官定稿"] = picture(mom, True).name
+        self.base["源文件"] = picture(mom).name
+        self.base["五官定稿"] = "黏土脸 · 独立眉眼与八种口型"
         self.collection = self.top
         self.section = None
         self.parents = {}
@@ -324,16 +256,22 @@ class Dressing:
             ) * self.scale
         self.parents[section] = par
         importlib.import_module(section).build(self.mom, self.put)
+        if section == "heads":
+            face_rig.build(self.mom, par)
 
-    def put(self, name, vertices, faces, color, texture=1.0, rough=0.55):
+    def put(
+        self, name, vertices, faces, color, texture=1.0, rough=0.55, *, hair_style=None
+    ):
         mom, section = self.mom, self.section
-        face = name.startswith("Portrait")
-        eye = name.startswith("Cornea")
-        earrings = "金耳钉" in name
-        pos = np.asarray(vertices, dtype="f")
+        earrings = name.startswith("莫比乌斯金环")
+        pos = np.asarray(vertices, dtype=float if hair_style else "f")
         x, d, y = pos.T
         x0, y0 = ORIGIN[mom]
-        actual = np.column_stack([x - x0, d, y0 - y]) * self.scale
+        if section == "tresses":
+            # The clay sculpt is authored directly in head-local millimetres.
+            actual = (pos + (13 if mom else 8, 0, 0)) * 0.001
+        else:
+            actual = np.column_stack([x - x0, d, y0 - y]) * self.scale
         pivot = (actual.max(axis=0) + actual.min(axis=0)) * 0.5
         me = bpy.data.meshes.new(name)
         me.from_pydata((actual - pivot).tolist(), [], list(faces))
@@ -349,20 +287,20 @@ class Dressing:
         me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
         ob = link(self.collection, name, me)
         ob.parent = self.parents[section]
-        shift = (
-            self.parents["heads"].location.z if section in ("heads", "tresses") else 0.0
-        )
+        if section == "tresses":
+            ob.location = pivot
+            ob["发型"] = hair_style or ("摩卡波浪" if mom else "斜分短发")
+            mat = material(mom, section, color, rough, "plain")
+            winterlight.portrait(mat)
+            me.materials.append(mat)
+            return ob
+        shift = self.parents["heads"].location.z if section == "heads" else 0.0
         ob.location = Vector(pivot) - Vector((0, 0, shift))
         dirs = np.empty(len(x) * 3, dtype="f")
         me.vertices.foreach_get("normal", dirs)
         dot = -dirs.reshape(-1, 3)[:, 1]
         mask = np.broadcast_to(np.array(texture, dtype="f"), (len(x),)).copy()
-        if eye or face:
-            pass
-        elif section == "tresses":
-            mask *= heads.smooth(-0.45, 0.36, dot)
-        else:
-            mask *= heads.smooth(-0.22, 0.47, dot)
+        mask *= heads.smooth(-0.22, 0.47, dot)
         if section == "parkas" and mom:
             if name.startswith(("收腰", "立体贴袋", "贴袋盖")):
                 # Areas covered by the wrists in the front reference are
@@ -404,40 +342,7 @@ class Dressing:
         me.loops.foreach_get("vertex_index", idx)
         uv(me, "Cut", x, y, 1024, 1536, idx)
         set_float(me, "Pigment", np.clip(mask, 0, 1))
-        if face or eye:
-            u, v = heads.portrait_uv(mom, x, y)
-            w, h = (1254, 1254) if mom else (1024, 1536)
-            if mom and face:
-                smile_uv(me, x, y, idx)
-            else:
-                uv(me, "Likeness", u, v, w, h, idx)
-            if mom:
-                tone = heads.complexion(x, y, d) if face else heads.catchlight(u, v)
-                pigment = me.color_attributes.new(
-                    "Complexion" if face else "Catchlight", "FLOAT_COLOR", "POINT"
-                )
-                pigment.data.foreach_set("color", np.asarray(tone, dtype="f").ravel())
-            identity = (
-                heads.smooth(198, 147, abs(u - 646))
-                * heads.smooth(250, 348, v)
-                * heads.smooth(731, 676, v)
-                if mom
-                else heads.smooth(356, 330, v)
-                * heads.smooth(115, 164, v)
-                * heads.smooth(110, 84, abs(u - 498))
-            )
-            set_float(me, "Identity", identity)
-        mode = (
-            "face"
-            if face
-            else "gold"
-            if earrings
-            else "eyes"
-            if eye
-            else "plain"
-            if not mask.any()
-            else "style"
-        )
+        mode = "gold" if earrings else "plain" if not mask.any() else "style"
         me.materials.append(material(mom, section, color, rough, mode))
         return ob
 
@@ -566,18 +471,43 @@ def main():
         for name in a.sections:
             print("Build", model.mom, name, flush=True)
             model.build(name)
+    bpy.context.view_layer.update()
+    if "heads" in a.sections:
+        from sculpt import finish
+
+        finish(
+            [model.top for model in pair.values()],
+            hair="tresses" in a.sections,
+            standing=set(a.sections) == set(SECTIONS),
+        )
+    for model in pair.values():
+        if "tresses" in model.parents:
+            model.base["身高参考 m"] = max(
+                (obj.matrix_world @ Vector(corner)).z
+                for obj in model.top.all_objects
+                if obj.type == "MESH"
+                for corner in obj.bound_box
+            )
     cameras = {}
 
     def cam(name, point, degree, width, aspect=1.0, isolate=None):
         if name == "pair" or name in a.views:
             cameras[name] = (lens(studio, name, point, degree, width), aspect, isolate)
 
-    cam("pair", (0, 0, 0.86), 0, 1.886, 0.959)
-    cam("duo", (-0.054, 0, 1.315), 0, 1.28, 0.692)
+    cam("pair", (0, 0, 0.851), 0, 1.825, 1720 / 1456)
+    cam("duo", (-0.025, 0, 1.326), 0, 1.162, 1152 / 1600)
     cam("sideBySide", (0, 0, 0.858), 0, 1.88, 0.945)
     cam("mother-sheet", (0, 0, 0.859), 0, 2.457, 0.748, True)
     cam("boy-sheet", (0, 0, 0.738), 0, 2.084, 0.745, False)
     cam("mother-face", (0, 0, 1.435), 0, 2.154, 0.318, True)
+    if "mobius" in a.views:
+        ring = next(
+            obj
+            for obj in pair[True].top.all_objects
+            if obj.name.startswith("莫比乌斯金环") and obj.location.x > 0
+        )
+        center = ring.matrix_world.translation + Vector((0, 0, 0.009))
+        cam("mobius", center, 34, 0.081, 0.8, True)
     cam(
         "mother-portrait",
         (CENTRES[True] - 0.007, -0.05, 1.407),
@@ -616,8 +546,8 @@ def main():
             mom,
         )
     s.camera = cameras["pair"][0]
-    s.render.resolution_x = 2048
-    s.render.resolution_y = 1964
+    s.render.resolution_x = 1456
+    s.render.resolution_y = 1720
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == "VIEW_3D":
@@ -642,7 +572,9 @@ def main():
             studio.objects.unlink(camera)
         info = bpy.data.texts.new("造型说明")
         info.write(
-            "冬日母子定妆  /  静态三维模型\n\n两个人物的集合已标记为资产。选择顶层空物体可整体移动人物。\n切换到材质预览或 F12 查看完整材质。正面图和冬装图均已打包。\n上衣、头发、面部及鞋裤均为网格。侧后方由正面推断。尚未做骨骼绑定或面部动画。\n"
+            "冬日母子定妆\n\n两个人物的集合已标记为资产。选择顶层空物体可整体移动人物。\n服装贴图和口型图集均已打包，面部没有预设剧情关键帧。\n"
+            "给冬装人物添加行走绑定前，在追加副本上调用 face_rig.rest_pose(head) 还原直立姿势。\n"
+            + face_rig.GUIDE
         )
         s.cycles.samples = max(24, a.samples)
         bpy.context.preferences.filepaths.save_version = 0
@@ -684,14 +616,14 @@ def main():
             model.base.location = (CENTRES[m], 0, 0)
             model.base.rotation_euler.z = 0.0
             if view == "duo" or view == "sideBySide":
-                model.base.rotation_euler.z = radians(14 if m else -24)
+                model.base.rotation_euler.z = radians(17 if m else -25)
                 model.base.location.x = (
-                    (-0.271 if m else 0.279)
+                    (-0.267 if m else 0.273)
                     if view == "duo"
                     else (-0.356 if m else 0.348)
                 )
                 if not m:
-                    model.base.location.y = -0.075
+                    model.base.location.y = -0.073
             elif view.endswith(("-sheet", "-face")) and m == role:
                 bust = view.endswith("-face")
                 gap = camera.data.ortho_scale / (3.13 if bust else 3.03)
@@ -711,6 +643,10 @@ def main():
                     )
         s.render.resolution_x = round(a.size / max(1.0, ratio))
         s.render.resolution_y = round(a.size * min(1.0, ratio))
+        if a.final and not a.clay and view in {"pair", "duo"}:
+            s.render.resolution_x, s.render.resolution_y = (
+                (1456, 1720) if view == "pair" else (1600, 1152)
+            )
         s.render.filepath = str(folder / (("clay-" if a.clay else "") + view + ".png"))
         bpy.ops.render.render(write_still=True)
 

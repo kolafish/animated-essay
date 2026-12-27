@@ -1,4 +1,4 @@
-"""Mother's reaction beats, independent of the audio-driven jaw."""
+"""Reaction beats, eye lines and audio-driven mouth drawings."""
 
 from math import radians
 
@@ -17,7 +17,6 @@ BLINKS = (
     28.60,
     29.68,
     32.0,
-    35.41,
     39.7,
     43.67,
 )
@@ -102,7 +101,7 @@ def mother(t):
             (44.9, 0.20),
         ],
     )
-    brow = 0.93 * startle + 0.62 * beat(5.88, 6.33, 6.72, 7.77) - 0.17 * defend
+    brow = 0.93 * startle + 0.62 * beat(5.88, 6.33, 6.72, 7.77) + 0.22 * defend
     brow += 0.34 * beat(18.71, 19.41, 20.7, 21.52) + 0.12 * down + 0.47 * secret
     brow += 0.46 * beat(34.34, 34.75, 35.2, 35.91) + 0.70 * beat(
         42.32, 43.1, 43.6, 44.45
@@ -124,43 +123,22 @@ def details(t):
     caught = beat(27.92, 28.86, 31.84, 32.67)
     aside = beat(32.08, 32.61, 34.1, 35.22)
     idea = beat(35.8, 37.74, 38.97, 39.56)
-    settle = (
-        0.94
-        - 0.21 * beat(-1, 0, 1.50, 2.06)
-        - 0.36 * idea
-        - 0.14 * beat(34.18, 34.91, 35.48, 36.1)
-    )
-    press = 0.52 * beat(5.24, 5.55, 5.82, 6.11) + 0.61 * beat(8.13, 8.47, 8.77, 9.08)
-    press += (
-        0.71 * beat(11.05, 11.62, 20.74, 21.39)
-        + 0.48 * beat(27.17, 28.19, 29.77, 31.88)
-        + 0.20 * beat(30.28, 31.48, 31.96, 32.23)
-    )
-    press += 0.64 * beat(32.85, 33.14, 33.38, 33.63) + 0.66 * beat(
-        42.43, 43.21, 44.25, 45.0
-    )
-    wry = (
-        -0.29 * protest
-        + 0.26 * caught
-        + 0.47 * beat(34.47, 35.13, 35.49, 36.18)
-        + 0.68 * beat(43, 43.6, 44.6, 45.2)
-    )
-    eyes = (
-        0.92 * shock
-        + 0.59 * beat(5.81, 6.18, 6.95, 7.93)
-        - 0.48 * protest
-        - 0.13 * caught
-    )
+    # Hold a short lip press at the verdict, then release on the exhale.
+    press = 0.73 * beat(28.21, 28.57, 29.03, 29.47)
+    press += 0.50 * beat(33.0, 33.14, 33.24, 33.44)
+    eyes = 0.92 * shock + 0.59 * beat(5.81, 6.18, 6.95, 7.93) - 0.13 * caught
     eyes += 0.24 * aside + 0.21 * idea + 0.69 * beat(42.15, 43.19, 43.78, 44.61)
     knit = (
         0.45 * beat(6.82, 7.46, 8.07, 8.61)
-        + 0.75 * protest
+        + 0.14 * protest
         - 0.77 * caught
         - 0.41 * aside
     )
+    # Raise the camera-side brow on “又”, with only a slight knit across
+    # the bridge. Let the asymmetry settle before she finishes the question.
     single = (
         0.65 * beat(6.14, 6.53, 7.2, 8.36)
-        + 0.78 * protest
+        - 0.41 * beat(8.59, 9.14, 9.77, 10.83)
         - 0.45 * beat(18.44, 19.58, 20.7, 21.51)
     )
     single += (
@@ -168,68 +146,35 @@ def details(t):
         + 0.44 * beat(34.38, 34.76, 35.38, 36)
         + 0.33 * beat(43.11, 43.48, 44.02, 44.7)
     )
-    purse = 0.55 * shock + 0.10 * beat(28.18, 28.91, 30.17, 31.87)
-    settle -= 0.138 + 0.26 * idea
-    eyes = eyes * 0.64 - 0.06 + 0.16 * caught + 0.19 * protest
+    eyes = eyes * 0.64 - 0.06 + 0.16 * caught + 0.11 * protest
     knit -= 0.48 * shock + 0.52 * aside
-    wry *= 0.35
-    return settle, press, wry, eyes, knit, single, purse
+    return press, eyes, knit, single
 
 
 def articulation(mom, t, voice):
     """Jaw energy from dialogue with hand-keyed closures and rounded vowels."""
     from math import exp
 
+    if not voice:
+        return 0.0, 0.0
+
     def marks(points, width):
         return max(exp(-(((t - i) / width) ** 2)) for i in points)
 
+    # Seconds on the aligned dry recordings. Keep just the stressed rounded
+    # vowels for a beat each. The remaining vowels use the E/A drawings.
     if mom:
-        close = marks((6.57, 7.78, 10.55, 32.97, 34.24, 36.35, 37.52, 38.05), 0.061)
-        lip = marks(
-            (
-                6.44,
-                7.19,
-                7.89,
-                8.14,
-                9.3,
-                9.98,
-                10.26,
-                10.5,
-                33.78,
-                34.65,
-                36.1,
-                36.48,
-                38.1,
-                38.57,
-            ),
-            0.129,
-        )
+        # 么、马、频、版
+        close = marks((6.65, 7.57, 37.50, 37.67), 0.055)
+        # 又、我（手机）、有、做、活
+        lip = marks((9.21, 10.12, 33.88, 36.54, 38.21), 0.08)
     else:
+        # 马、么、Mem、冒、马、不（能不能）、不、么、半
         close = marks(
-            (1.27, 2.82, 16.48, 19.78, 20.35, 22.36, 23.45, 25.54, 27.5, 28.65), 0.055
+            (1.25, 2.82, 20.58, 22.58, 23.51, 25.35, 27.50, 28.25, 28.67), 0.055
         )
-        lip = marks(
-            (
-                1.47,
-                1.76,
-                1.95,
-                13.89,
-                14.23,
-                15.13,
-                16.7,
-                17.5,
-                18.3,
-                19.4,
-                21.93,
-                22.54,
-                23.59,
-                23.86,
-                25.57,
-                27.6,
-                27.83,
-                28.81,
-                29.32,
-            ),
-            0.12,
-        )
-    return min(0.95, voice * (1.18 - 0.63 * close)), lip * min(1, voice * 3.2)
+        # 卷、说、录、又（今天）、出、卷、途
+        lip = marks((1.54, 15.04, 17.46, 22.21, 22.88, 23.79, 29.13), 0.08)
+    # mouth_index resolves closures first. Scaling lip by volume again here
+    # would lose the quiet attack of 途 and leave a single-frame O.
+    return min(0.95, voice * 1.18) * (1 - close), lip

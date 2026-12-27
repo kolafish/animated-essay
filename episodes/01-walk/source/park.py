@@ -333,6 +333,27 @@ class Park:
                     self.curb(x, y)
             self.finish("行道树 · West" if s < 0 else "行道树 · East")
 
+    def overhang(self):
+        # Bare boughs overhead. Only their soft diagonal shadows enter the
+        # composition. Match the low sun direction in film.lighting.
+        for i, y in enumerate((-36, -31, -26, -19, -12, -6, -2, 5)):
+            x = track(y)
+
+            def branch(a, b, c, radius, x=x, y=y):
+                points = [
+                    (x + u - 0.81 * h, y + v - 0.75 * h, h) for u, v, h in (a, b, c)
+                ]
+                self.pipe(
+                    points, [radius, 0.78 * radius, 0.28 * radius], "534345", cap=True
+                )
+
+            shift = 0.35 * sin(2 * i)
+            branch((-3, -1.8, 3.8), (-0.8, -0.6, 4.4), (2.3, 1.7 + shift, 5), 0.14)
+            branch((-0.8, -0.6, 4.4), (0.1, 0.7, 4.7), (0.55, 1.95 + shift, 5), 0.088)
+            branch((0.65, 0.5, 4.6), (1.4, 0.43, 5), (2.3, 0.73, 5.5), 0.064)
+        boughs = self.finish("冬树 · 斜影")
+        boughs.visible_camera = False
+
     def horizon(self):
         # The last bend disappears behind a low ridge of cool hazy hills.
         # Keep it well clear of the visible parallax layers in both directions.
@@ -589,4 +610,5 @@ def build():
     park.verge()
     park.furniture()
     park.horizon()
+    park.overhang()
     return park.collection

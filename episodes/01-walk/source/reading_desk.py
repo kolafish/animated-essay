@@ -12,7 +12,8 @@ from pathlib import Path
 import aiohttp
 import edge_tts
 from edge_tts.exceptions import EdgeTTSException
-from timeline import CUES, SECONDS
+from timeline import CUES
+from timing import OUTPUT_SECONDS, to_output
 
 EP = Path(__file__).resolve().parents[1]
 ACTORS = {"mom": "zh-CN-liaoning-XiaobeiNeural", "boy": "zh-CN-YunxiaNeural"}
@@ -25,7 +26,7 @@ VOICES = {
     "boy": {"zh-CN-YunxiaNeural": "云夏"},
 }
 # Yunxia readings 01b, 04a, 05a, 06c, 07b, 08c, 09c and 10d.
-# These are the synthesis inputs. The local line buttons play the edited takes.
+# The line buttons play the original takes. Time labels follow the final mix.
 READINGS = {
     "zh-CN-YunxiaNeural": {
         1: (-5, "海马捲捲，是什么？"),
@@ -66,7 +67,7 @@ SCRIPT = [
         "index": i,
         "role": role,
         "text": line,
-        "start": round(start, 2),
+        "start": round(to_output(start), 3),
         "rate": RATES[i - 1],
         "rates": {voice: READINGS[voice][i][0] for voice in VOICES[role]},
     }
@@ -87,7 +88,7 @@ def page():
     """Add the editor settings only when served by the local launcher."""
     html = (EP / "source" / "reading_desk.html").read_text(encoding="utf-8")
     config = {
-        "seconds": SECONDS,
+        "seconds": round(OUTPUT_SECONDS, 3),
         "lines": SCRIPT,
         "defaults": ACTORS,
         "voices": VOICES,

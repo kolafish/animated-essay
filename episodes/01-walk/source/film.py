@@ -9,7 +9,16 @@ import bpy
 import park
 from mathutils import Vector as V
 from studio import key, link, rgb
-from timeline import FPS, FRAMES, HAND_IN, HAND_OUT, MOTHER_CLOSE, TITLE
+from timeline import (
+    BOY_CLOSE,
+    FPS,
+    FRAMES,
+    HAND_IN,
+    HAND_OUT,
+    MOTHER_CLOSE,
+    PAIRED_PROFILES,
+    TITLE,
+)
 
 EP = Path(__file__).resolve().parents[1]
 FILE = EP / "winter-walk.blend"
@@ -126,8 +135,8 @@ def lighting(scene):
     wire(node("LightPath", -260, -210).outputs[0], bg.inputs[1])
     wire(bg.outputs[0], node("OutputWorld", 200, 100).inputs[0])
     sun = bpy.data.lights.new("低角度冬阳", "SUN")
-    sun.energy = 3.24
-    sun.color = (1.0, 0.83, 0.665)
+    sun.energy = 3.42
+    sun.color = (1.0, 0.79, 0.585)
     sun.angle = 0.0
     link("冬阳", sun, (0, 0, 6)).rotation_euler = (
         V((0.81, 0.75, -1.0)).to_track_quat("-Z", "Y").to_euler()
@@ -151,7 +160,7 @@ def lighting(scene):
             fill_color = (1.04, 0.98, 0.98) if skin else (0.97, 0.98, 1.035)
         else:
             part = 1.0
-            fill_color = (0.79, 0.91, 1.14)
+            fill_color = (0.69, 0.89, 1.27)
         # Warm directional shadows, cool sky fill, blue aerial perspective.
         geo = node("NewGeometry", -1210, 200)
         dot = node("VectorMath", -1000, 200, operation="DOT_PRODUCT")
@@ -175,7 +184,7 @@ def lighting(scene):
         sky = node("MixRGB", -300, 225)
         wire(mist.outputs[0], sky.inputs[0])
         wire(fill.outputs[0], sky.inputs[1])
-        sky.inputs[2].default_value = rgb("c6dcf3")
+        sky.inputs[2].default_value = rgb("bcdaf6")
         light = node("Emission", -70, 225)
         wire(node("LightPath", -290, 640).outputs[0], light.inputs[1])
         wire(sky.outputs[0], light.inputs[0])
@@ -218,15 +227,18 @@ def set_scene(frames, width, samples, cast=None, camera=view):
     s.view_settings.view_transform = "Khronos PBR Neutral"
     s.render.filepath = "//frames/f"
     park.build()
-    # Park furniture stays in all earlier shots. Reserve the final title area.
+    # Keep the lamps in the establishing shot. They cross the child's hair
+    # in the two-shots and the space reserved for the closing title.
     if cast is not None:
         fixtures = bpy.data.objects["奥森 · 路牌与路灯"]
-        for f, hidden in (
-            (1, False),
-            (round(TITLE * FPS), False),
-            (round(TITLE * FPS) + 1, True),
-        ):
-            fixtures.hide_render = hidden
+        portraits = (*MOTHER_CLOSE, *BOY_CLOSE, *PAIRED_PROFILES)
+        changes = {1, round(TITLE * FPS) + 1}
+        for shot in portraits:
+            changes.update((shot.start, shot.stop))
+        for f in sorted(changes):
+            fixtures.hide_render = f > TITLE * FPS or any(
+                f in shot for shot in portraits
+            )
             key(fixtures, "hide_render", f)
 
     def collection(name):
@@ -256,7 +268,17 @@ def set_scene(frames, width, samples, cast=None, camera=view):
     s.camera = cam
     lighting(s)
     if cast is not None:
+        from breath import exhale, world_point
+
         mom, boy = cast(s)
+        heads = {o["角色"]: o for o in s.objects if "黏土脸版本" in o}
+        eyes = {
+            role: [obj for obj in head.children if obj.get("组件") == "眼球 · 转动"]
+            for role, head in heads.items()
+        }
+        bpy.context.view_layer.active_layer_collection = (
+            bpy.context.view_layer.layer_collection.children["镜头与阳光"]
+        )
     for start, title in SHOTS:
         s.timeline_markers.new(title, frame=1 + round(start * FPS))
     for f in frames:
@@ -271,8 +293,8 @@ def set_scene(frames, width, samples, cast=None, camera=view):
         key(cam, "rotation_euler", f)
         key(cam.data, "lens", f)
         if cast is not None:
-            # Diffuse the direct key in the two singles. The glints on
-            # the curls still track the sun, without a hard line on the cheek.
+            # Soften the key where the swept fringe crosses her cheek.
+            exhale(heads, shader, f)
             sun = bpy.data.lights["低角度冬阳"]
             sun.angle = (
                 0.24
@@ -289,29 +311,32 @@ def set_scene(frames, width, samples, cast=None, camera=view):
             close = HAND_IN <= t < HAND_OUT
             dof = cam.data.dof
             crow = 30 <= t < 31.58
-            portrait = not close and focal >= 54
-            dof.aperture_fstop = (
-                6.7 if close else 6.0 if crow else 7.2 if focal >= 60 else 5.0
-            )
+            mother = any(f in shot for shot in MOTHER_CLOSE)
+            child = any(f in shot for shot in BOY_CLOSE)
             dof.aperture_blades = 8
-            dof.use_dof = close or portrait
-            dof.focus_distance = (target - eye).length - (
-                0.027
-                if crow
-                else 0.007
-                if close
-                else 0.015
-                if focal == 71
-                else 0.10
-                if focal >= 60
-                else 0.075
-            )
+            dof.use_dof = close or focal >= 54 or t >= TITLE
+            distance = (target - eye).length
             if t < 1.25:
                 forage_focus(cam.data)
-            elif t >= TITLE:
-                dof.use_dof = True
-                dof.aperture_fstop = 1.8
-                dof.focus_distance = (target - eye).length - 0.07
+            elif crow or close or t >= TITLE:
+                dof.aperture_fstop = 6.0 if crow else 6.7 if close else 1.8
+                dof.focus_distance = distance - (
+                    0.027 if crow else 0.007 if close else 0.07
+                )
+            elif mother or child:
+                # Project the centre of the two corneas onto the optical axis.
+                # Recalculate after the actor pose, including torso and head tilt.
+                axis = (target - eye).normalized()
+                pair = eyes["mom" if mother else "boy"]
+                depths = [
+                    (world_point(o, V((0, -0.04, 0))) - eye).dot(axis) for o in pair
+                ]
+                dof.focus_distance = sum(depths) / len(depths)
+                hands = 142 <= f <= 295 or 380 <= f <= 432 or f >= 473
+                dof.aperture_fstop = 4.0 if hands else 3.0
+            else:
+                dof.aperture_fstop = 5.0
+                dof.focus_distance = distance - 0.075
             key(dof, "use_dof", f)
             key(dof, "aperture_fstop", f)
             key(dof, "focus_distance", f)

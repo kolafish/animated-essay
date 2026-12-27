@@ -1,11 +1,11 @@
-"""Time in seconds shared by the animation, soundtrack and subtitles."""
+"""Source animation seconds. timing.py maps them to final picture and sound."""
 
 FPS = 12
 SECONDS = 45
 FRAMES = SECONDS * FPS
 SIZE = (1920, 1080)
 HAND_IN, HAND_OUT = 40.08, 42.25
-# Hold four for 17 output ticks, then release the thumb in seven ticks.
+# Hold four for 17 source ticks, then release the thumb in seven ticks.
 OPEN_START, OPEN_END = 979 / 24, 986 / 24
 TITLE = HAND_OUT + 1.25
 PAIRED_PROFILES = (range(106, 142), range(433, 473))
@@ -15,6 +15,7 @@ TRACK_FRAMES = range(16, 52)
 SUBFRAMES = frozenset((*TRACK_FRAMES[:-1], *HAND_FRAMES[:-1]))
 CROW_FRAMES = range(round(30 * FPS) + 1, round(31.58 * FPS) + 1)
 MOTHER_CLOSE = (range(52, 106), range(380, 433))
+BOY_CLOSE = (range(142, 331), range(473, 482), range(508, 523))
 
 
 # Minimum Cycles samples for the portrait lights, crow and hand insert.

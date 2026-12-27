@@ -369,11 +369,11 @@ class Surface:
         ).astype("f")
 
 
-def rig(root, s, skin):
+def rig(root, s, skin, *, name=None):
     right = s < 0
     shape = Surface([0] * 5, right)
     faces = [tuple(reversed(f)) for f in shape.faces] if right else shape.faces
-    name = "右手 · 点数" if right else "左手 · 计数"
+    name = name or ("右手 · 点数" if right else "左手 · 计数")
     # Vertices behind the open thumb socket do not form part of the skin.
     kept = sorted({i for f in faces for i in f})
     lut = {original: i for i, original in enumerate(kept)}

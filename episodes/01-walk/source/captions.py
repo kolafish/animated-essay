@@ -7,6 +7,7 @@ from pathlib import Path
 import skia as sk
 from timeline import CARD_TIMES, CUES, SECONDS
 from timeline import TITLE as TITLE_TIME
+from timing import to_output
 
 EPISODE = Path(__file__).resolve().parents[1]
 REFERENCE = EPISODE / "plates"
@@ -33,7 +34,7 @@ def export_srt(filename=EPISODE / "video" / "walk.srt"):
     filename.parent.mkdir(exist_ok=True, parents=True)
     filename.write_text(
         "\n".join(
-            f"{i}\n{stamp(start)} --> {stamp(end)}\n{caption_text(dialogue)}\n"
+            f"{i}\n{stamp(to_output(start))} --> {stamp(to_output(end))}\n{caption_text(dialogue)}\n"
             for i, (start, end, _, dialogue) in enumerate(CUES, 1)
         ),
         encoding="utf-8",

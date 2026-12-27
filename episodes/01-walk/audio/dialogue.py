@@ -7,7 +7,7 @@ Run from the project .venv with FFmpeg on PATH:
 Place per-line raw/01.wav ... raw/13.wav, or two compact, dry recordings
 (raw/boy.wav and raw/mom.wav) following --plan. A numbered recording overrides
 that one line. Use --timeline for full-length pre-timed single-speaker tracks.
-The source recordings under raw/ are never modified. The main output is mix.wav.
+The 45-second rehearsal and stems go to cache/dialogue on the source clock.
 """
 
 import argparse
@@ -23,6 +23,7 @@ from soundtrack import BASE, FRAMES, RAW, SR, fade, gain, pan, sample, write
 sys.path.insert(0, str(BASE.parent / "source"))
 from timeline import CUES, DURATIONS
 
+OUTPUT = BASE.parent / "cache" / "dialogue"
 LEVELS_DB = (
     -19,
     -18.4,
@@ -200,7 +201,7 @@ def assemble(slots, *, recordings=None):
             f"tempo {speed:.03f}  {words}"
         )
     for role, samples in stems.items():
-        write(role, samples)
+        write(OUTPUT / f"{role}.wav", samples)
     return stems["boy"] + stems["mom"]
 
 
@@ -219,7 +220,8 @@ def mix(dry):
         bed_db, np.interp(t, [29.9, 30.08, 30.6, 30.9], [4.0, 0.0, 0.0, 4.0])
     )
     result = dry + bed * gain(bed_db[:, None])
-    write("mix", result * min(gain(1.0), gain(-1.6) / np.max(abs(result))))
+    level = min(gain(1.0), gain(-1.6) / np.max(abs(result)))
+    write(OUTPUT / "mix.wav", result * level)
 
 
 if __name__ == "__main__":
@@ -228,7 +230,9 @@ if __name__ == "__main__":
         "--plan", action="store_true", help="Only print the dry take script."
     )
     parser.add_argument(
-        "--timeline", action="store_true", help="Inputs already follow the film clock."
+        "--timeline",
+        action="store_true",
+        help="Inputs follow the 45-second source clock.",
     )
     parser.add_argument(
         "--dry", action="store_true", help="Only align voice stems for review."

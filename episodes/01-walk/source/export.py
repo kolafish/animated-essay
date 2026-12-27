@@ -4,12 +4,15 @@ import argparse
 import json
 import subprocess
 import time
+import wave
 from functools import lru_cache
 from pathlib import Path
 
 import captions
 import skia as sk
+from exposures import exposure, span
 from timeline import FPS, FRAMES, SIZE, SUBFRAMES
+from timing import OUTPUT_FPS, OUTPUT_FRAMES, SAMPLE_RATE
 
 EP = Path(__file__).resolve().parents[1]
 VIDEO = EP / "video"
@@ -79,16 +82,50 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
         if mom
         else (("-dubbed", "mix.wav") if dubbed else ("", "bed.wav"))
     )
+    if aosen and not (dubbed or mom):
+        audio = "park.wav"
+    if not aosen and (dubbed or mom):
+        audio = "source-" + audio
     sound = EP / "audio" / audio
     target = VIDEO / f"{base}{suffix}.mp4"
     first, last = clip or (1, FRAMES)
+    selection = span(first, last) if aosen else range(2 * (first - 1), 2 * last)
     if clip:
         shots = EP / "cache" / "clips" / f"{first:04d}-{last:04d}"
         target = shots.with_suffix(".mp4")
     if not sound.is_file():
         raise FileNotFoundError(sound)
+
+    frames = OUTPUT_FRAMES if aosen else FRAMES * 2
+    with wave.open(str(sound)) as track:
+        if track.getparams()[:4] != (
+            2,
+            2,
+            SAMPLE_RATE,
+            frames * SAMPLE_RATE // OUTPUT_FPS,
+        ):
+            raise ValueError(
+                f"音轨与发布时长不符，请重跑 make.py prepare　{sound.name}"
+            )
     # Use the already-captioned picture for changing only the soundtrack.
     copy = not clip and target != cut and cut.is_file() and not rebuild
+    if copy:
+        # A v1 movie with the same name runs for 45 s; never mux v2 audio into it.
+        count = subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=nb_frames",
+                "-of",
+                "csv=p=0",
+                cut,
+            ]
+        ).strip()
+        copy = count == str(len(selection)).encode()
     if not copy:
         if not wait:
             spans = [("f", range(first, last + 1))]
@@ -122,7 +159,12 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
         ]
     )
     if clip:
-        args += ["-ss", str((first - 1) / FPS), "-t", str((last - first + 1) / FPS)]
+        args += [
+            "-ss",
+            str(selection.start / OUTPUT_FPS),
+            "-t",
+            str(len(selection) / OUTPUT_FPS),
+        ]
     args += ["-i", str(sound), "-map", "0:v:0", "-map", "1:a:0"]
     if copy:
         args += ["-c:v", "copy"]
@@ -167,19 +209,17 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
         subprocess.run(args, check=True)
     else:
         with subprocess.Popen(args, stdin=subprocess.PIPE) as enc:
-            for f in range(first, last + 1):
-                path = shots / f"f{f:04d}.png"
-                if wait:
-                    wait_for_frame(path, f)
-                if f % 60 == 0:
-                    print("Frames", f, flush=True)
-                frame = stream(path, f)
-                enc.stdin.write(frame)
-                if aosen and f in SUBFRAMES:
-                    sub = shots / f"g{f:04d}.png"
+            previous = None
+            for i in selection:
+                prefix, f = exposure(i) if aosen else ("f", i // 2 + 1)
+                path = shots / f"{prefix}{f:04d}.png"
+                if path != previous:
                     if wait:
-                        wait_for_frame(sub, f)
-                    frame = stream(sub, f)
+                        wait_for_frame(path, f)
+                    if f % 60 == 0:
+                        print("Frames", f, flush=True)
+                    frame = stream(path, f)
+                    previous = path
                 enc.stdin.write(frame)
         if enc.returncode:
             raise subprocess.CalledProcessError(enc.returncode, args)

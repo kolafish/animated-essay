@@ -6,6 +6,7 @@ Writes only to cache/mix-cut. No speech generation, model loading or network I/O
 """
 
 import json
+import subprocess
 import tempfile
 import wave
 from pathlib import Path
@@ -26,11 +27,15 @@ from import_lines import (
     read_stereo,
     sample,
 )
-from timeline import CUES, FPS, FRAMES
+from timeline import CUES, FPS, FRAMES, SECONDS
+from timing import BASE, BLOCKS, OUTPUT_FPS, OUTPUT_FRAMES, SAMPLE_RATE, to_output
+from voice_edit import EMPHASIS, envelope, reply
 
 CACHE = Path(__file__).resolve().parents[1] / "cache"
 READINGS = CACHE.parent / "audio" / "lines"
 OUTPUT = CACHE / "mix-cut"
+DELIVERY = OUTPUT_FRAMES * SR // OUTPUT_FPS
+assert SR == SAMPLE_RATE
 
 
 def dialogue():
@@ -124,31 +129,147 @@ def ambience():
         envelope = np.minimum(envelope, level)
     # Let the park come forward between the last sentence and the title.
     tail = np.interp(times, [39.25, 39.85, 43.25, 44.35], [0, 3, 3, 0])
-    return bed * (envelope * gain(3.2 + tail))[:, None] + effects(bed)
+    return bed * (envelope * gain(3.2 + tail))[:, None], effects(bed)
+
+
+def stretch(data, rate):
+    """Pitch-preserving tempo change with deterministic sample count."""
+    channels = str(data.shape[1])
+    buf = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "f32le",
+            "-ac",
+            channels,
+            "-ar",
+            str(SR),
+            "-i",
+            "pipe:0",
+            "-af",
+            f"atempo={rate:.9f}",
+            "-f",
+            "f32le",
+            "pipe:1",
+        ],
+        input=data.astype("<f4").tobytes(),
+    )
+    count = round(len(data) / rate)
+    audio = np.frombuffer(buf, "<f4").reshape(-1, data.shape[1])
+    return np.pad(audio[:count], ((0, max(count - len(audio), 0)), (0, 0)))
+
+
+def park_tracks(park, fx):
+    """Crossfade ambience at the cuts, keeping an isolated foley check track.
+
+    FFmpeg's atempo picks alignment from the loudest channel in each sample.
+    The extra reference pair stays far below one PCM step to preserve the
+    stereo edit. Processing all four together keeps even the shortest attacks
+    in phase. A separate atempo pass would pick different overlap points.
+    """
+    attenuation = 2.0**-20
+    reference = fx * attenuation
+    reference[(park == 0).all(axis=1)] = 0
+    pad, margin = sample(0.17), sample(0.055)
+    padded = np.pad(np.column_stack((park, reference)), ((pad, pad), (0, 0)))
+    ramp = np.sin(np.linspace(0, np.pi / 2, 2 * margin))[:, None] ** 2
+    out = np.zeros((DELIVERY, 4))
+    for a, b, _, _ in BLOCKS:
+        start, end = to_output(a), to_output(b)
+        rate = (b - a) / (end - start)
+        first, last = sample(start), sample(end)
+        extra = round(margin * rate)
+        window = padded[sample(a) + pad - extra : sample(b) + pad + extra]
+        count = last - first + 2 * margin
+        piece = stretch(window, rate).astype(float)
+        piece = np.pad(piece[:count], ((0, max(count - len(piece), 0)), (0, 0)))
+        if a > 0:
+            piece[: 2 * margin] *= ramp
+        if b < SECONDS:
+            piece[-2 * margin :] *= ramp[::-1]
+        left, right = max(0, first - margin), min(DELIVERY, last + margin)
+        out[left:right] += piece[left - first + margin : right - first + margin]
+    return out[:, :2], out[:, 2:] / attenuation
+
+
+def source_pcm(x):
+    """Round as in the original 16-bit source mix, without an intermediate WAV."""
+    return np.rint(x * 32767) / 32768
+
+
+def final_tracks(stems, park, fx):
+    """Conform each character independently, never time-stretching the full mix."""
+    source_dialogue = stems["mom"] + (park + fx)
+    source_mix = source_pcm(source_dialogue + stems["boy"])
+    dry = {who: source_pcm(sound) for who, sound in stems.items()}
+    bed, reference = park_tracks(source_mix - dry["boy"] - dry["mom"], fx)
+    final = {who: np.zeros((DELIVERY, 2)) for who in dry}
+    emphasis = envelope(LENGTH, EMPHASIS)
+    margin = sample(0.056)
+    for a, b, factor, part in BLOCKS:
+        if part not in ("boy", "mom", "edited"):
+            continue
+        first, last = sample(to_output(a)), sample(to_output(b))
+        span = slice(sample(a), sample(b))
+        who = "boy" if part == "edited" else part
+        raw = dry[who][span]
+        if max(abs(raw[:margin]).max(), abs(raw[-margin:]).max()) >= 0.001:
+            raise ValueError(f"对白边界不在静音处，请核对 {a}–{b} 秒")
+        if part == "edited":
+            cut = reply(raw)
+            # Retain the quiet release used when the retimed reply was approved.
+            padded = np.pad(cut, ((0, sample(4.5) - len(cut)), (0, 0)))
+            piece = np.rint(stretch(padded, factor)[: last - first] * 32768) / 32768
+        else:
+            if who == "boy":
+                raw = raw * emphasis[span]
+            piece = stretch(raw, BASE * factor)
+        if abs(len(piece) - (last - first)) > 1:
+            raise ValueError(f"对白变速后长度错误 {a}–{b} 秒")
+        final[who][first : min(last, first + len(piece))] = piece[: last - first]
+    mix_mom = bed + final["mom"]
+    mix = mix_mom + final["boy"]
+    level = min(0.93 / abs(mix).max(), 1.035)
+    tracks = {
+        "mom-reading": final["mom"],
+        "boy-dialogue": final["boy"],
+        "park": bed,
+        "fx-only": reference,
+        "mom-mix": mix_mom,
+        "mix": mix,
+    }
+    attack, release = sample(0.006), sample(0.05)
+    for values in tracks.values():
+        values[:attack] *= np.linspace(0, 1, attack)[:, None]
+        values[-release:] *= np.linspace(1, 0, release)[:, None]
+        values *= level
+    # The editable Blender scene continues to use its original performance clock.
+    tracks.update(
+        {"source-mix": source_mix, "source-mom-mix": source_pcm(source_dialogue)}
+    )
+    return tracks
 
 
 def main():
     stems = dialogue()
-    # Use the aligned takes before compression. Accents must never drive a jaw.
     mouth = lips(stems["mom"] + stems["boy"])
     stems = {role: voice(stem, role) for role, stem in stems.items()}
-    mom_mix = stems["mom"] + ambience()
-    mix = mom_mix + stems["boy"]
+    tracks = final_tracks(stems, *ambience())
     OUTPUT.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=OUTPUT) as temp:
         stage = Path(temp)
-        for name, samples in (
-            ("mom-reading", stems["mom"]),
-            ("boy-dialogue", stems["boy"]),
-            ("mix", mix),
-            ("mom-mix", mom_mix),
-        ):
+        for name, samples in tracks.items():
             peak = np.max(abs(samples))
-            assert samples.shape == (LENGTH, 2) and 0 < peak < 1
+            length = LENGTH if name.startswith("source-") else DELIVERY
+            if samples.shape != (length, 2) or not 0 < peak <= 32767 / 32768:
+                raise ValueError(f"{name} 音轨长度或峰值异常")
             with wave.open(str(stage / (name + ".wav")), "wb") as dst:
-                dst.setparams((2, 2, SR, LENGTH, "NONE", ""))
-                dst.writeframes(np.rint(samples * 32767).astype("<i2").tobytes())
-            print(f"{name} peak {20 * np.log10(peak):.2f} dBFS")
+                dst.setparams((2, 2, SR, length, "NONE", ""))
+                dst.writeframes(np.rint(samples * 32768).astype("<i2").tobytes())
+            print(f"{name} {length / SR:.3f} s peak {20 * np.log10(peak):.2f} dBFS")
         (stage / "mouth.json").write_text(json.dumps(mouth) + "\n")
         (stage / "mom-mouth.json").write_text(
             json.dumps(

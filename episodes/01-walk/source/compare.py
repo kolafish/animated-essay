@@ -9,29 +9,38 @@ from pathlib import Path
 import numpy as np
 import skia as sk
 from captions import caption_text, font, paint
+from exposures import exposure, span
 from timeline import CUES, FPS, HAND_FRAMES
+from timing import OUTPUT_FPS
 
 EP = Path(__file__).resolve().parents[1]
 # Inclusive frames and horizontal crop origin. Keep the same crop on both sides.
 SHOTS = [
     (52, 72, 560),
     (73, 105, 238),
-    (106, 140, 83),
+    (106, 141, 45),
+    (142, 192, 58),
     (296, 330, 389),
-    (380, 431, 154),
-    (482, 507, 245),
-    (508, 517, 234),
+    (380, 432, 208),
+    (433, 472, 45),
+    (473, 481, 198),
+    (508, 522, 198),
+    (523, 540, 5),
 ]
 
 
 def sound(dest):
-    with wave.open(str(EP / "audio/mix.wav")) as src, wave.open(str(dest), "wb") as out:
+    with (
+        wave.open(str(EP / "audio/mix.wav")) as src,
+        wave.open(str(dest), "wb") as out,
+    ):
         out.setparams(src.getparams())
-        block = src.getframerate() // FPS
-        fade = np.linspace(0, 1, block // 10)[:, None]
+        block = src.getframerate() // OUTPUT_FPS
+        fade = np.linspace(0, 1, src.getframerate() // 120)[:, None]
         for a, b, _ in SHOTS:
-            src.setpos((a - 1) * block)
-            part = np.frombuffer(src.readframes((b - a + 1) * block), "<i2")
+            frames = span(a, b)
+            src.setpos(frames.start * block)
+            part = np.frombuffer(src.readframes(len(frames) * block), "<i2")
             samples = part.reshape(-1, 2).astype(float)
             samples[: len(fade)] *= fade
             samples[-len(fade) :] *= fade[::-1]
@@ -70,14 +79,23 @@ def frame(paths, filename, left, f):
     )
 
 
-def portraits(paths, output):
+def portraits(paths, output, *, mother=False):
     """Use the same normalized region even if render resolution has changed."""
-    shots = [
-        (111, 402, 240, 282),
-        (385, 530, 324, 434),
-        (310, 742, 295, 402),
-        (516, 570, 286, 358),
-    ]
+    shots = (
+        [
+            (86, 594, 319, 464),
+            (117, 402, 240, 287),
+            (415, 646, 365, 566),
+            (428, 603, 302, 480),
+        ]
+        if mother
+        else [
+            (117, 402, 240, 287),
+            (170, 402, 257, 453),
+            (415, 646, 365, 566),
+            (516, 570, 286, 483),
+        ]
+    )
     args = ["ffmpeg", "-nostdin", "-v", "error", "-y"]
     filters = []
     for row, folder in enumerate(paths):
@@ -113,6 +131,7 @@ def main():
     cli.add_argument("--after", type=Path, default=EP / "frames/aosen")
     cli.add_argument("--output", type=Path, default=EP / "video/acting-comparison.mp4")
     cli.add_argument("--portraits", type=Path, help="另存上下两排表情对照 JPG")
+    cli.add_argument("--mother", type=Path, help="另存妈妈的四个反应对照 JPG")
     args = cli.parse_args()
     args.output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
@@ -130,7 +149,7 @@ def main():
             "-s",
             "1440x810",
             "-r",
-            str(FPS * 2),
+            str(OUTPUT_FPS),
             "-i",
             "pipe:0",
             "-i",
@@ -156,13 +175,17 @@ def main():
         paths = args.before, args.after
         if args.portraits:
             portraits(paths, args.portraits)
+        if args.mother:
+            portraits(paths, args.mother, mother=True)
         with subprocess.Popen(command, stdin=subprocess.PIPE) as movie:
             for a, b, x in SHOTS:
-                for f in range(a, b + 1):
-                    full = frame(paths, f"f{f:04d}.png", x, f)
-                    movie.stdin.write(full)
-                    if f in HAND_FRAMES[:-1]:
-                        full = frame(paths, f"g{f:04d}.png", x, f)
+                previous = None
+                for i in span(a, b):
+                    prefix, f = exposure(i)
+                    filename = f"{prefix}{f:04d}.png"
+                    if filename != previous:
+                        full = frame(paths, filename, x, f)
+                        previous = filename
                     movie.stdin.write(full)
         if movie.returncode:
             raise subprocess.CalledProcessError(movie.returncode, command)

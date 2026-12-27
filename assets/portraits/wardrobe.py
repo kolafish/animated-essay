@@ -1,19 +1,24 @@
 """Shared Blender sculpt with individually fitted everyday outfits.
 
 Coordinates for templates are the 1024 x 1536 source illustrations.
-The mesh is closed around each component. The four regular looks use
-linked face and hair data blocks from the approved winter sculpt.
+The four regular looks share the winter sculpt and keep their own
+animated brows, lids and lashes.
 """
 
 import argparse
 from pathlib import Path
 
 import bpy
-import heads
 import numpy as np
+from mathutils import Vector
+
+import heads
 import studio
+from face_rig.clay import color_attribute, material
 
 BASE = Path(__file__).resolve().parent
+LINEUP_ASPECT = 2.28
+FINAL_HEIGHT = 1536
 NAMES = [
     "00-grey-sweatshirt",
     "01-striped-knit",
@@ -33,6 +38,18 @@ TOP = ["b9a6ab", "a89173", "f3e9ee", "c5bbbe"]
 PANTS = ["205460", "e7d5c6", "736d58", "273651"]
 BAGS = ["b7af80", "e8d4bf", "e8d4bf", "e8d4bf"]
 SLIDE = [-1.63, -0.82, 0, 0.82, 1.63]
+NECK = [
+    (267, 444, 547, -9, 50),
+    (300, 433, 537, -11, 54),
+    (327, 430, 525, -13, 54),
+    (351, 426, 518, -14, 53),
+    (365, 415, 524, -14, 57),
+    (378, 402, 537, -13, 63),
+    (391, 389, 552, -11, 73),
+    (409, 382, 566, -10, 84),
+    (433, 380, 575, -8, 101),
+    (464, 379, 580, -7, 115),
+]
 
 
 def power(x, k):
@@ -46,6 +63,16 @@ def make_copy(source, target, base, offset):
         child = studio.group(target, group.name.split(".")[0])
         for item in group.objects:
             clone = item.copy()
+            # The winter hold is bound to a specific parka. A daily outfit
+            # must remain self-contained when appended on its own.
+            hold = clone.modifiers.get("发尾随肩")
+            if hold:
+                clone.modifiers.remove(hold)
+
+            # Key blocks belong to the mesh. Keep each outfit's expressions
+            # independent while sharing the shell, globes, ears and hair.
+            if item.type == "MESH" and item.data.shape_keys:
+                clone.data = item.data.copy()
             variants[item] = clone
             child.objects.link(clone)
     for src, ob in variants.items():
@@ -69,18 +96,17 @@ class Look:
         image = bpy.data.images.load(str(source), check_existing=True)
         if image.packed_file is None:
             image.pack()
-        studio.TEXTURES[True, False] = image
+        studio.TEXTURES[True] = image
         self.image = image
         self.top = studio.group(scene.collection, f"0{k} · {DESIGNS[k]}")
         self.top.asset_mark()
-        self.top.asset_data.description = "妈妈 · 闭唇浅笑 · " + DESIGNS[k]
+        self.top.asset_data.description = "妈妈 · 黏土脸与八种口型 · " + DESIGNS[k]
         self.base = studio.link(self.top, f"妈妈 · {DESIGNS[k]}", None)
         self.base.empty_display_type = "CIRCLE"
         self.base.empty_display_size = 0.221
         self.base.location.x = SLIDE[k]
         self.top.instance_offset = self.base.location
         self.base["源文件"] = source.name
-        self.base["身高参考 m"] = 1.68
         self.scale = studio.HEIGHT[True] / (studio.ORIGIN[True][1] - 12)
         self.base["五官定稿"] = "winter-pair.blend / 妈妈"
         self.mom = True
@@ -97,6 +123,18 @@ class Look:
         o.parent = self.base
         o.empty_display_size = 0.025
         self.parents[self.section] = o
+
+    def neckline(self, a):
+        """Height of the binding around the shared neck surface."""
+        side = power(np.sin(a), 0.88)
+        front = np.maximum(0, np.cos(a))
+        if self.k == 1:
+            # The point of the knitted V sits to the right of centre.
+            u = side - 0.215
+            dip = 1 - (np.sqrt(u * u + 0.001) + 0.215 * u) / (1 - 0.215**2)
+            return 382 + 6 * side + 69 * dip * heads.smooth(0, 0.5, front)
+        depth = 31 if self.k == 2 else 26
+        return 375 + 7 * side + (depth + 8 * side) * front**1.6
 
     def bodypart(
         self,
@@ -125,6 +163,13 @@ class Look:
         x, y, d = np.broadcast_arrays(x, y, d)
         if curve is not None:
             x, y, d, tex = curve(x, y, d, theta)
+        if label == DESIGNS[self.k].split(" ·")[0]:
+            # Turn the cut edge under the binding. Close the torso on a flat
+            # ring inside the chest instead of triangulating across the V.
+            x = np.vstack((470 + (x[:1] - 470) * 0.72, x))
+            y = np.vstack((np.full_like(y[:1], 460), y))
+            d = np.vstack((d[:1] * 0.72, d))
+            tex = np.vstack((np.zeros_like(tex[:1]), tex))
         points = np.stack([x, d, y], axis=-1).reshape(-1, 3)
         weight = np.broadcast_to(tex, x.shape).ravel()
         facets = heads.net(n, len(x)) + [
@@ -135,11 +180,16 @@ class Look:
         if color == self.shade:
             self.woven(ob, x, y, d, a=theta, label=label)
         if label == "颈肩":
-            self.rethread(
-                ob,
-                459 + 14 * np.sin(theta) + 0 * y,
-                351 + 15 * heads.smooth(301, 390, y),
+            # One skin surface from the shadow under the jaw to the clavicle.
+            ob.active_material = bpy.data.materials.get("M • heads • 颈肩") or material(
+                "M • heads • 颈肩", "F4B998", vertex=True
             )
+            base = np.array(studio.linear("F4B998"))
+            tone = np.broadcast_to(base, (*y.shape, 4)).copy()
+            jaw = 0.82 + 0.18 * heads.smooth(303, 345, y)
+            contact = 1 - 0.105 * heads.smooth(8, 0, self.neckline(theta) - y)
+            tone[..., :3] *= (jaw * contact)[..., None]
+            color_attribute(ob, tone)
         if label == "左手 · 插兜":
             arm = np.interp(y, [668, 726, 756, 784], [655, 656, 645, 636])
             self.rethread(
@@ -168,6 +218,14 @@ class Look:
             u = 553 + 32 * np.sin(a * 4) + 0 * y
             v = np.where(y > 447, y, y + 74)
             v = np.where(v > 704, v - 66, v)
+            if label == "领边":
+                # The V has a narrow, uninterrupted knit facing.
+                u = 470 + np.abs(x - 470)
+                v = 457 + y - self.neckline(a)
+            elif label == DESIGNS[k].split(" ·")[0]:
+                # Continue the horizontal stripes under the edge of the V.
+                u = np.where(y < 461, 565 + 7 * np.sin(a * 9), u)
+                v = np.where(y < 461, np.maximum(y, 410 + 5 * np.sin(a * 11)), v)
         studio.uv(me, "Twill", u.ravel(), v.ravel(), 1024, 1536, ids)
         m = me.materials[0]
         graph = m.node_tree
@@ -240,40 +298,28 @@ class Look:
         old = np.empty(len(me.vertices), dtype="f")
         mask.data.foreach_get("value", old)
         old[:] = np.minimum(old, weight.ravel())
-        if label in [DESIGNS[k].split(" ·")[0], "领边"]:
-            collar = (
-                np.interp(
-                    x,
-                    [382, 408, 448, 495, 531, 557, 586],
-                    [389, 378, 395, 405, 395, 389, 405],
-                )
-                if k != 1
-                else np.interp(
-                    x,
-                    [376, 405, 460, 506, 530, 561, 583],
-                    [389, 393, 429, 451, 433, 395, 411],
-                )
+        if label in (DESIGNS[k].split(" ·")[0], "领边"):
+            # Keep every clothing sample on the fabric side of the plate.
+            # The exposed neckline is modelled skin, never a second portrait.
+            edge = np.interp(
+                x,
+                [382, 404, 420, 440, 460, 480, 500, 510, 520, 530, 540, 553, 575],
+                [
+                    [370, 369, 377, 387, 395, 401, 404, 403, 400, 395, 398, 403, 411],
+                    [383, 395, 408, 420, 433, 444, 453, 450, 444, 437, 429, 413, 410],
+                    [370, 371, 384, 395, 403, 408, 409, 408, 406, 400, 397, 402, 409],
+                    [370, 370, 381, 395, 401, 405, 406, 404, 401, 396, 395, 403, 409],
+                ][k],
             )
-            region = (
-                heads.smooth(383, 406, x)
-                * heads.smooth(557, 530, x)
-                * heads.smooth(collar + 42, collar + 7, y)
-            )
-            old[:] = np.maximum(
-                old, (region * heads.smooth(-0.2, 0.61, np.cos(a))).ravel()
-            )
-            # Prevent the hair from the reference crossing the clavicle.
-            if k == 0:
-                edge = np.interp(
-                    y, [351, 364, 377, 386, 407, 423], [493, 497, 509, 522, 542, 563]
-                )
+            if k == 1:
+                old[:] *= heads.smooth(1, 12, y - edge).ravel()
+                if label == "领边":
+                    old[:] = 0
             else:
-                edge = np.interp(
-                    y, [351, 364, 377, 386, 407, 423], [512, 517, 521, 531, 558, 567]
-                )
-            old[:] *= (
-                1 - heads.smooth(7, -4, edge - x) * heads.smooth(417, 386, y)
-            ).ravel()
+                self.rethread(ob, x, np.maximum(y, edge + 2))
+                old[:] *= (
+                    1 - heads.smooth(514, 543, x) * heads.smooth(410, 383, y)
+                ).ravel()
         mask.data.foreach_set("value", old)
 
     def oval(self, label, cx, y, depth, w, h, rad, col, tex=1.0, tilt=0, rough=0.54):
@@ -305,33 +351,7 @@ class Look:
         k = self.k
 
         # Neck and upper chest flow into the open round or V neckline.
-        def neck(x, y, d, a):
-            return (
-                x,
-                y,
-                d,
-                0.82
-                * heads.smooth(338, 365, y)
-                * heads.smooth(447 if k == 1 else 403, 420 if k == 1 else 390, y)
-                * heads.smooth(57, 43, abs(x - 473)),
-            )
-
-        self.bodypart(
-            "颈肩",
-            [
-                (267, 433, 558, -11, 60),
-                (300, 421, 548, -16, 66),
-                (327, 420, 535, -17, 66),
-                (351, 416, 528, -16, 63),
-                (367, 402, 535, -15, 67),
-                (389, 370, 571, -10, 76),
-                (417, 363, 583, -8, 81),
-                (453, 350, 600, -5, 85),
-            ],
-            SKIN,
-            curve=neck,
-            n=76,
-        )
+        self.bodypart("颈肩", NECK, SKIN, tex=0.0, n=112, step=2)
         # A shoulder yoke and a shaped lower edge settling around the belt.
         rows = [
             (368, 399, 499, -5, 49),
@@ -387,12 +407,28 @@ class Look:
             ],
         ][k]
 
+        def yoke(y, a, distance):
+            # Both the shirt and the binding follow the neck at the seam.
+            # Ease them onto the full shoulder contour below that curve.
+            sn, cs = power(np.sin(a), 0.88), power(np.cos(a), 0.88)
+            l, r, dp, rd = heads.hermite(NECK, y)
+            x = (l + r + (r - l) * sn) * 0.5
+            d = dp - rd * cs
+            l, r, dp, rd = heads.hermite(rows, y)
+            fit = 1 - (1 - np.clip(distance / 30, 0, 1)) ** 2
+            x += fit * ((l + r + (r - l) * sn) * 0.5 - x)
+            d += fit * (dp - rd * cs - d)
+            return x, d
+
         def cut(x, y, d, a):
+            opening = self.neckline(a)
+            y = y + (opening + 3 - rows[0][0]) * heads.smooth(535, rows[0][0], y)
+            x, d = yoke(y, a, y - opening)
             front = np.cos(a)
             gather = 2.1 * np.sin(a * 12 + y * 0.022) + 1.9 * np.sin(a * 19 - y * 0.023)
             gather += 3.5 * np.cos(y * 0.18 + a * 5) * np.exp(-(((y - 670) / 70) ** 2))
             gather += 0.84 * np.cos(a * 72) * heads.smooth(665, 692, y) if k == 3 else 0
-            d = d - gather * front
+            d = d - gather * front * heads.smooth(5, 28, y - opening)
             hem = np.interp(
                 x,
                 [285, 352, 429, 497, 544, 597, 636],
@@ -456,30 +492,35 @@ class Look:
                     rough=0.4,
                 )
 
-        # Separate ribbed neckline with a front dip to the V.
-        def band(x, y, d, a):
-            face = heads.smooth(-0.35, 0.6, np.cos(a))
-            skew = x - 497
-            bow = 26 - ((skew / 100) ** 2) * 25 + skew * 0.15
-            if k == 1:
-                bow = 66 - 0.63 * abs(skew) + skew * 0.05
-            y = y + face * bow
-            d = d - (14 + 0.74 * bow) * face
-            return x, y, d, 0.98
-
-        self.bodypart(
-            "领边",
+        # Roll the ribbing inwards around a real opening. A cap spanning
+        # the whole ring would cut a polygon across the exposed clavicle.
+        n = 160
+        a = np.arange(n) * (2 * np.pi / n)
+        offset, lift = np.array(
             [
-                (378, 406, 541, -2, 71),
-                (383, 400, 548, -4, 77),
-                (397, 390, 558, -3, 86),
-                (403, 392, 555, -2, 82),
-            ],
-            self.shade,
-            curve=band,
-            n=82,
-            step=1.8,
-        )
+                (0, -1),
+                (0.3, 1),
+                (1, 2.3),
+                (2.2, 2.9),
+                (4, 3),
+                (6, 2.5),
+                (8, 1.3),
+                (9, -0.5),
+                (9, -3),
+                (6, -4),
+                (3, -4),
+                (1, -3),
+            ]
+        ).T[:, :, None]
+        y = self.neckline(a) + offset
+        x, d = yoke(y, a, offset)
+        x += lift * np.sin(a)
+        d -= lift * np.cos(a)
+        points = np.stack([x, d, y], axis=-1).reshape(-1, 3)
+        facets = heads.net(n, len(y) + 1)
+        facets[-n:] = [tuple(i % len(points) for i in face) for face in facets[-n:]]
+        trim = studio.Dressing.put(self, "领边", points, facets, self.shade)
+        self.woven(trim, x, y, d, a, "领边")
 
     def arms(self):
         self.next("衣袖和手")
@@ -1272,8 +1313,8 @@ def stage():
     studio.direction(camera, (0, 0, 0.843))
     camera.data.ortho_scale = 4.218
     camera.data.clip_start = 0.025
-    scene.render.resolution_x = 3200
-    scene.render.resolution_y = 1440
+    scene.render.resolution_x = round(LINEUP_ASPECT * FINAL_HEIGHT)
+    scene.render.resolution_y = FINAL_HEIGHT
     scene.render.filepath = "//renders/wardrobe.png"
     scene.render.use_stamp_filename = False
     scene.render.use_persistent_data = True
@@ -1288,10 +1329,12 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--save", action="store_true")
     p.add_argument("--samples", type=int, default=3)
-    p.add_argument("--size", type=int, default=720)
+    p.add_argument("--size", type=int)
     p.add_argument("--metal", action="store_true")
-    p.add_argument("--views", nargs="+", default=["all"])
+    p.add_argument("--views", nargs="*", default=["all"])
     a = p.parse_args()
+    if a.size is None:
+        a.size = FINAL_HEIGHT if a.save else 720
     (BASE / "work").mkdir(exist_ok=True)
     folder = BASE / ("renders" if a.save else "work")
     s, master, back = stage()
@@ -1304,16 +1347,22 @@ def main():
     variants.append(master)
     bpy.context.view_layer.update()
     for asset in variants:
-        low = min(
-            obj.matrix_world.translation.z + min(v[2] for v in obj.bound_box)
+        heights = [
+            (obj.matrix_world @ Vector(corner)).z
             for obj in asset.all_objects
             if obj.type == "MESH"
-        )
+            for corner in obj.bound_box
+        ]
+        low = min(heights)
         asset.objects[0].location.z -= low
+        asset.objects[0]["身高参考 m"] = max(heights) - low
         asset.instance_offset = (asset.objects[0].location.x, 0, 0)
     note = bpy.data.texts.new("妈妈 · 造型说明")
     note.write(
-        "妈妈 · 五套服装\n\n面部、眼球、耳钉与卷发采用同一套网格，基于冬装母子工程的闭唇浅笑定稿。\n每套造型按集合标记为资产，使用集合中的顶层空物体调整站位。编辑共享头部网格可同步更改全部造型。\n\n衣服、袖子、帆布包、手部、裤装和鞋分别建模。衣服正面用原图贴图，背面和遮挡部分按轮廓推断。插袋和握包带为固定姿势。无骨骼、口型与布料模拟。\n"
+        "妈妈 · 五套服装\n\n五套造型共用脸壳、眼球网格、莫比乌斯金环和深栗色大波浪。每套有自己的眼球姿态、眉毛、眼皮、睫缘与口型控制。\n"
+        "移动集合顶层空物体调整站位。插袋和握包带为固定姿势。\n"
+        "04 冬装的发尾随肩。另做身体绑定前，在追加的副本上调用 face_rig.rest_pose(head) 还原直立姿势。\n"
+        + studio.face_rig.GUIDE
     )
     if a.save:
         bpy.context.preferences.filepaths.save_version = 0
@@ -1341,7 +1390,7 @@ def main():
         s.render.film_transparent = False
         s.render.image_settings.color_mode = "RGB"
         if view == "all" or view == "face":
-            s.render.resolution_x = round(a.size * 2.28)
+            s.render.resolution_x = round(a.size * LINEUP_ASPECT)
             s.render.resolution_y = round(a.size * (0.386 if view == "face" else 1))
             s.camera.location = (0.0, -2.49, 1.51 if view == "face" else 0.923)
             studio.direction(s.camera, (0, 0, s.camera.location.z - 0.08))

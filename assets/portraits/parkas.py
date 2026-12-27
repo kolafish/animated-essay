@@ -7,7 +7,9 @@ pieces such as flaps and facings are separately selectable in Blender.
 
 import itertools
 from bisect import bisect_right
+from collections import defaultdict
 from math import asin, copysign, cos, exp, pi, sin, sqrt
+from random import Random
 
 TAU = pi * 2
 
@@ -197,6 +199,16 @@ def _body(put, mom, shade):
         wt = 1.0
         if mom and y < 490:
             wt = _ease((y - 341 - max(0, abs(x - 465) - 85) * 0.48) / 10)
+            # Leave room for the dark knit under the thinner lapel. The
+            # painted brown collar on the old liner must stay inside the coat.
+            depth += (
+                43
+                * _ease((x - 383) / 30)
+                * _ease((470 - x) / 30)
+                * _ease((420 - y) / 26)
+                * _ease((y - 355) / 17)
+                * _ease(cs / 0.75)
+            )
         if not mom:
             wt = _ease((y - 383) / 17)
         return x, depth, v, wt
@@ -421,7 +433,7 @@ def _pad(put, name, rows, shade, tex=1.0, exponent=0.68, n=48):
 
 
 def _shearling(put, left):
-    """Out-turned fleece. Wrap the matching patch over the folded sides."""
+    """Low fleece lining following the edge of the open parka."""
     if left:
         rows = [
             (302, 407, 418, -8, 8),
@@ -453,37 +465,53 @@ def _shearling(put, left):
             (457, 546, 550, -134, 7),
         ]
     sect = _curve(rows)
-    uv = []
+
+    def panel(y, a):
+        l, r, d, rd = sect(y)
+        # Take volume off the neck side. Leave the outside edge and the
+        # pointed end against the zipper so the lining still meets the lapel.
+        top = 1 - _ease((y - 373) / 68)
+        inset = 0.17 * (r - l) * top
+        if left:
+            r -= inset
+        else:
+            l += inset
+        s, c = sin(a), cos(a)
+        x = (l + r) * 0.5 + (r - l) * 0.5 * _power(s, 0.93)
+        depth = d - rd * (0.08 * top + (1 - 0.26 * top) * _power(c, 0.89))
+        return x, depth + s * (-7 if left else 7), y + 10 * top
+
+    # Scatter overlapping tufts on the surface, not at the grid vertices.
+    # Measure in 3D so each tuft wraps across the fold and the ring seam.
+    rng = Random(310 if left else 312)
+    tufts = defaultdict(list)
+    for _ in range(1450):
+        x, d, y = panel(rng.uniform(rows[0][0], rows[-1][0]), rng.uniform(0, TAU))
+        radius = rng.uniform(3.1, 6.7)
+        tuft = (x, d, y, radius**-2, rng.uniform(1.1, 2.2))
+        for band in range(int(y - radius), int(y + radius) + 1):
+            tufts[band].append(tuft)
 
     def cut(y, a):
-        l, r, d, rd = sect(y)
-        s, c = sin(a), cos(a)
-        n = (
-            sin(23 * a + y * 0.21)
-            + 0.9 * cos(11 * a - y * 0.52)
-            + 0.5 * cos(34 * a - y * 0.61)
-        )
-        x = (l + r) * 0.5 + ((r - l) * 0.5 + 0.62 * n) * _power(s, 0.93)
-        z = d - (rd + n) * _power(c, 0.89) + s * (7 if not left else -7)
-        # Mirror the source inside the shearling panel instead of projecting
-        # neighbouring locks of hair or bare skin onto its folded return.
-        v = 360 + 58 * sin((y - 360) / 66) + 1.35 * n
-        lo, hi, _, _ = sect(v)
-        hi = min(hi, 420 + (v - 325) * 0.19) if left else hi
-        u = (lo + hi) * 0.5 + (hi - lo) * 0.39 * sin(a + 0.05 * sin(y * 0.25))
-        uv.append((u / 1024, 1 - v / 1536))
-        return x, z, y, 0.996
+        x, d, height = panel(y, a)
+        pile = 0.0
+        for u, v, w, scale, weight in tufts[int(height)]:
+            q = ((x - u) ** 2 + (d - v) ** 2 + (height - w) ** 2) * scale
+            if q < 1:
+                pile += weight * (1 - q) ** 2
+        # Compress overlapping curls, especially at the narrow ends.
+        loft = 2.5 * (1 - exp(-pile * 0.65)) * _ease(sect(y)[3] / 28)
+        return x + loft * sin(a), d - loft * cos(a), height, 0.0
 
-    ob = _surface(
+    _surface(
         put,
         "羊羔绒 · " + ("右" if left else "左"),
         cut,
-        "a4663e",
-        _sampling(rows, 1.6),
-        100,
-        0.84,
+        "f4d4a4",
+        _sampling(rows, 1.25),
+        144,
+        0.92,
     )
-    _wrap_uv(ob, uv, 0.986)
 
 
 def _wrap_uv(ob, uv, strength):
@@ -507,11 +535,11 @@ def _skin(put, mom):
     # visible skin tones around its sides, preserving the shadow of the chin.
     if mom:
         rows = [
-            (260, 506, -17, 59, 59),
-            (288, 503, -21, 65, 65),
-            (317, 495, -22, 63, 65),
-            (344, 491, -23, 60, 62),
-            (363, 492, -22, 67, 68),
+            (260, 504, -11, 49, 50),
+            (288, 502, -13, 53, 54),
+            (317, 499, -15, 52, 54),
+            (344, 496, -17, 49, 52),
+            (363, 494, -19, 57, 60),
             (394, 495, -12, 84, 75),
         ]
     else:
@@ -571,9 +599,9 @@ def _neck(put, mom, shade):
                 (346, 491, -17, 69, 67, 0),
                 (350, 493, -18, 75, 73, 0),
                 (357, 493, -20, 76, 77, 0),
-                (369, 499, -26, 76, 80, 0),
-                (399, 500, -35, 84, 92, 0),
-                (448, 510, -42, 87, 99, 0),
+                (369, 494, -27, 86, 82, 0),
+                (399, 495, -43, 99, 99, 0),
+                (448, 510, -50, 91, 105, 0),
                 (470, 511, -44, 75, 100, 0),
                 (494, 516, -47, 50, 99, 0),
                 (517, 520, -92, 14, 54, 0),
@@ -672,6 +700,8 @@ def _neck(put, mom, shade):
             0,
             0.9,
         )
+        # The two halves of one stand collar meet under the zip. Keep the
+        # hood lining recessed so it cannot draw a second collar in the V.
         _pad(
             put,
             "摇粒绒 · 右",
@@ -682,11 +712,11 @@ def _neck(put, mom, shade):
                 (408, 459, -77, 41, 53, -0.42),
                 (435, 475, -95, 31, 41, -0.37),
                 (457, 496, -114, 17, 23, -0.13),
-                (471, 516, -131, 13, 19, -0.12),
-                (493, 521, -127, 7, 10, 0),
+                (471, 516, -119, 13, 15, -0.12),
+                (481, 521, -113, 7, 10, 0),
             ],
-            "6679a8",
-            0.99,
+            "f0a43b",
+            0,
             0.82,
         )
         _pad(
@@ -701,24 +731,24 @@ def _neck(put, mom, shade):
                 (460, 551, -121, 17, 28, 0.21),
                 (478, 541, -126, 11, 16, 0.1),
             ],
-            "657bae",
-            0.99,
+            "f0a43b",
+            0,
             0.83,
         )
         _pad(
             put,
-            "帽内里 · 珍珠灰",
+            "帽内里 · 藏蓝",
             [
                 (318, 388, 31, 14, 16, -0.33),
                 (338, 402, 29, 49, 36, -0.25),
-                (361, 449, 18, 102, 57, -0.18),
-                (387, 472, 11, 139, 73, -0.13),
-                (401, 479, -2, 149, 78, -0.08),
-                (416, 484, -18, 136, 74, -0.08),
-                (433, 472, -21, 96, 68, -0.04),
+                (361, 449, 24, 100, 52, -0.18),
+                (387, 472, 22, 128, 58, -0.13),
+                (401, 479, 18, 135, 61, -0.08),
+                (416, 484, 12, 120, 58, -0.08),
+                (433, 472, 8, 96, 51, -0.04),
             ],
-            "918d93",
-            0.99,
+            "30354e",
+            0,
             0.86,
         )
         _pad(
@@ -1124,13 +1154,17 @@ def _garment_shader(put, mom):
             if name == "黑色针织内搭":
                 texture[i] *= (
                     _ease((y - 359) / 7)
-                    * _ease((x - 435 - 0.39 * (y - 360)) / 12)
-                    * _ease((554 - x) / 14)
+                    * _ease((x - 449 - 0.39 * (y - 360)) / 12)
+                    * _ease((543 - x) / 14)
                 )
             if not mom and 358 < y < 463 and name != "颈部":
                 texture[i] *= 1.0 - _ease((x - 456 - 0.57 * (y - 375)) / 16) * _ease(
                     (549 - x) / 13
                 ) * _ease((465 - y) / 12)
+            if not mom and name.startswith(("防寒领", "藏蓝羽绒衣身")):
+                # Fade out the old blue and silver lining in the source art,
+                # retaining the zipper and snaps near the outer edge.
+                texture[i] *= _ease((y - 419) / 23)
             if y < (650 if mom else 490):
                 l, r = outer(y)
                 texture[i] *= _ease((min(x - l, r - x) + 1) / 8)

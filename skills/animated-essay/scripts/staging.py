@@ -1,4 +1,4 @@
-"""Stage a neutral winter cast on the park track. Run in a fresh bpy process."""
+"""Stage the series cast on the park track. Run in a fresh bpy process."""
 
 import argparse
 import re
@@ -6,7 +6,7 @@ import sys
 from math import atan, cos, sin
 from pathlib import Path
 
-CAST = {"mom": "01 • 妈妈", "boy": "02 • 小孩哥"}
+CAST = ("mom", "boy")
 
 
 def paths(folder):
@@ -32,7 +32,7 @@ def paths(folder):
     return people, park, cache
 
 
-def stage(people, park, roles, samples):
+def stage(people, park, roles, samples, look=4):
     import bpy
     from mathutils import Vector
 
@@ -70,17 +70,21 @@ def stage(people, park, roles, samples):
     yaw = -atan(0.33 * cos(0.22 * y))
     across = Vector((cos(yaw), sin(yaw), 0))
     forward = Vector((sin(yaw), -cos(yaw), 0))
-    with bpy.data.libraries.load(str(people), link=False) as (_, dst):
-        dst.collections = [CAST[role] for role in roles]
-    for role, collection in zip(roles, dst.collections):
-        scene.collection.children.link(collection)
-        collection.instance_offset = (0, 0, 0)
+    sys.path.insert(0, str(people.parents[2]))
+    from assets.portraits import face_rig
+
+    actors = face_rig.append_cast(roles, look=look)
+    for role, collection in zip(roles, actors):
+        face_rig.Face(face_rig.head_for(collection))
         root = next(o for o in collection.objects if o.parent is None)
         side = (-1 if role == "mom" else 1) if len(roles) == 2 else 0
-        root.location = center + across * (0.44 * side)
+        # Each wardrobe root already compensates for the height of its shoes.
+        root.location = (
+            center + across * (0.44 * side) + Vector((0, 0, root.location.z))
+        )
         root.rotation_euler.z = yaw - 0.15 * side
 
-    height = 1.68 if "mom" in roles else 1.434
+    height = max(c.objects[0]["身高参考 m"] for c in actors)
     aim = center + Vector((0, 0, 0.51 * height))
     cam.data.lens = 52
     cam.location = (
@@ -115,6 +119,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("episode", help="episodes/02-weekend")
     parser.add_argument("--cast", choices=["pair", *CAST], default="pair")
+    parser.add_argument(
+        "--look", type=int, choices=range(5), default=4, help="妈妈穿搭编号，默认冬装 4"
+    )
     parser.add_argument("--samples", type=int, default=2)
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else None
     args = parser.parse_args(argv)
@@ -122,7 +129,7 @@ def main():
         parser.error("采样数至少为 1")
     people, park, cache = paths(args.episode)
     roles = tuple(CAST) if args.cast == "pair" else (args.cast,)
-    scene = stage(people, park, roles, args.samples)
+    scene = stage(people, park, roles, args.samples, args.look)
     import bpy
 
     cache.mkdir(parents=True, exist_ok=True)

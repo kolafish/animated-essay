@@ -8,6 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
+from exposures import boundary, span
 from timeline import (
     CARD_TIMES,
     CUES,
@@ -16,11 +17,11 @@ from timeline import (
     HAND_FRAMES,
     OPEN_END,
     OPEN_START,
-    SECONDS,
     SIZE,
     TITLE,
     TRACK_FRAMES,
 )
+from timing import OUTPUT_FPS, OUTPUT_FRAMES, OUTPUT_SECONDS, to_output
 
 EP = Path(__file__).resolve().parents[1]
 MOVIE = EP / "video/aosen-dubbed.mp4"
@@ -41,19 +42,21 @@ def check_streams(movie=MOVIE):
     v, a = streams["video"], streams["audio"]
     if (
         (v["width"], v["height"]) != SIZE
-        or int(v["nb_frames"]) != FRAMES * 2
-        or v["avg_frame_rate"] != f"{FPS * 2}/1"
+        or int(v["nb_frames"]) != OUTPUT_FRAMES
+        or v["avg_frame_rate"] != f"{OUTPUT_FPS}/1"
         or a["channels"] != 2
         or int(a["sample_rate"]) != RATE
-        or any(abs(float(s["duration"]) - SECONDS) > 0.002 for s in (v, a))
+        or any(abs(float(s["duration"]) - OUTPUT_SECONDS) > 0.002 for s in (v, a))
     ):
         raise ValueError("双人版画面或音轨的时长、画幅、帧率或声道不符")
-    print(f"{SECONDS} 秒，{v['nb_frames']} 帧，{a['sample_rate']} Hz 双声道")
+    print(f"{OUTPUT_SECONDS:.3f} 秒，{v['nb_frames']} 帧，{a['sample_rate']} Hz 双声道")
 
 
 def check_dialogue(movie=MOVIE):
     with wave.open(str(EP / "audio/mix.wav")) as wav:
         track = np.frombuffer(wav.readframes(wav.getnframes()), "<i2")
+    if len(track) != 2 * OUTPUT_FRAMES * (RATE // OUTPUT_FPS):
+        raise ValueError("请先按定稿时钟重建 48 kHz 双声道混音")
     data = decode("-i", movie, "-vn", "-f", "f32le")
     actual = np.frombuffer(data, "<f4")
     mouth = np.array(json.loads((EP / "audio/mouth.json").read_text()))
@@ -61,7 +64,9 @@ def check_dialogue(movie=MOVIE):
     for i, (start, end, _, words) in enumerate(CUES, 1):
         # Compare the decoded AAC at its exact timeline position, allowing for
         # lossy coding. Also reject lines with no active jaw keyframes.
-        span = slice(2 * round(start * RATE), 2 * round(end * RATE))
+        span = slice(
+            2 * round(to_output(start) * RATE), 2 * round(to_output(end) * RATE)
+        )
         r = np.corrcoef(track[span], actual[span])[0, 1]
         if not np.isfinite(r) or r < 0.96:
             raise ValueError(f"第 {i} 句音频与混音不符  {words}")
@@ -73,14 +78,17 @@ def check_dialogue(movie=MOVIE):
 
 def check_effects(decoded):
     """Match the transient to both decoded channels, even under speech."""
-    from foley import effects
-    from import_lines import read_stereo, sample
-
-    fx = effects(read_stereo("bed.wav"))
-    cues = [(4.25, 561, -1), (OPEN_END, 358, 0)]
+    with wave.open(str(EP / "audio/fx-only.wav")) as wav:
+        assert wav.getparams()[:4] == (2, 2, RATE, OUTPUT_FRAMES * (RATE // OUTPUT_FPS))
+        fx = (
+            np.frombuffer(wav.readframes(wav.getnframes()), "<i2").reshape(-1, 2)
+            / 32768
+        )
+    cues = [(4.25, 570, -1), (OPEN_END, 358, 0), (TITLE, 160, 0)]
     cues.extend(zip(CARD_TIMES, (988, 1109, 1245, 1480, 1661), (1, 1, 1, 1, -1)))
     for t, hz, side in cues:
-        span = slice(sample(t), sample(t + 0.32))
+        t = to_output(t)
+        span = slice(round(t * RATE), round((t + 0.32) * RATE))
         mono = fx[span].mean(axis=1)
         peak = np.argmax(abs(np.fft.rfft(mono, n=RATE)))
         if abs(peak - hz) > 8:
@@ -101,7 +109,7 @@ def check_graphics(movie=MOVIE):
     if (
         [f for r in fifth for f in range(r["first"], r["end"])]
         != list(range(first, end))
-        or (end - first) / FPS < 1.2
+        or boundary(end) - boundary(first) < 26
         or any(r["first"] < first and r["end"] > HAND_FRAMES.start for r in rows)
     ):
         raise ValueError("手部特写须干净，第五项从反应镜头开始并留足阅读时间")
@@ -112,7 +120,7 @@ def check_graphics(movie=MOVIE):
         solid = rgba[:, :, 3] == 255
         raw = decode(
             "-ss",
-            str((f - 1) / FPS),
+            str(boundary(f) / OUTPUT_FPS),
             "-i",
             movie,
             "-frames:v",
@@ -128,7 +136,9 @@ def check_graphics(movie=MOVIE):
         diff = np.abs(rgb[solid].astype(float) - rgba[solid, :3])
         if not diff.size or diff.mean() > 8:
             raise ValueError(f"成片与第 {f} 帧图层不一致")
-    print("手机推近、五张项目卡片和片名均与图层一致")
+    print(
+        f"手机推近、五张项目卡片和片名均与图层一致，第五项停留 {boundary(end) - boundary(first)} 帧"
+    )
 
 
 def check_loudness(movie=MOVIE):
@@ -164,10 +174,11 @@ def check_loudness(movie=MOVIE):
 
 
 def check_tracking(movie=MOVIE):
-    count = 2 * len(TRACK_FRAMES)
+    samples = span(TRACK_FRAMES.start, TRACK_FRAMES.stop - 1)
+    count = len(samples)
     data = decode(
         "-ss",
-        str((TRACK_FRAMES.start - 1) / FPS),
+        str(samples.start / OUTPUT_FPS),
         "-i",
         movie,
         "-frames:v",
@@ -184,16 +195,17 @@ def check_tracking(movie=MOVIE):
     step = np.abs(np.diff(frames[:-1, :128, :78].astype(float), axis=0)).mean(
         axis=(1, 2)
     )
-    if np.count_nonzero(step[::2] > 0.12) < len(TRACK_FRAMES) - 3:
+    if np.count_nonzero(step > 0.12) < len(step) - 3:
         raise ValueError("请检查开场跟拍的 24 fps 中间帧")
     print("开场跟拍的背景连续移动")
 
 
 def check_hand(movie=MOVIE):
-    count = len(HAND_FRAMES) * 2
+    samples = span(HAND_FRAMES.start, HAND_FRAMES.stop - 1)
+    count = len(samples)
     data = decode(
         "-ss",
-        str((HAND_FRAMES.start - 1) / FPS),
+        str(samples.start / OUTPUT_FPS),
         "-i",
         movie,
         "-frames:v",
@@ -210,9 +222,9 @@ def check_hand(movie=MOVIE):
     palm = frames[:, 30:150, 75:225].astype(float)
     motion = np.mean(abs(np.diff(palm, axis=0)), axis=(1, 2))
     start, end = [
-        round(t * 2 * FPS) - (HAND_FRAMES.start - 1) * 2 for t in (OPEN_START, OPEN_END)
+        round(to_output(t) * OUTPUT_FPS) - samples.start for t in (OPEN_START, OPEN_END)
     ]
-    if np.count_nonzero(motion[:-1:2] > 0.08) < len(HAND_FRAMES) - 3 or (
+    if np.count_nonzero(motion > 0.08) < len(motion) - 3 or (
         motion[start:end].mean() < 1.5 * motion[5:start].mean()
     ):
         raise ValueError("请检查拇指展开时的半帧渲染和成片帧率")
@@ -226,6 +238,10 @@ def check_archive():
         required = {
             "aosen.blend",
             "audio/mix.wav",
+            "audio/source-mix.wav",
+            "audio/source-mom-mix.wav",
+            "audio/park.wav",
+            "plates/aosen.mp4",
             "video/walk.srt",
             "layers/strips.json",
         }
