@@ -5,7 +5,7 @@ from math import sqrt
 from pathlib import Path
 
 import skia as sk
-from timeline import CUES, SECONDS
+from timeline import CARD_TIMES, CUES, SECONDS
 from timeline import TITLE as TITLE_TIME
 
 EPISODE = Path(__file__).resolve().parents[1]
@@ -118,8 +118,8 @@ def focus(canvas, t):
     strength = arrival * ease((5.95 - t) / 0.13)
     if strength <= 0:
         return
-    push = ease((t - 4.67) / 0.51)
-    settle = ease((t - 5.18) / 0.62)
+    push = ease((t - 5.00) / 0.51)
+    settle = ease((t - 5.51) / 0.30)
     full = 616 / 2781
     w = 1280 * full * (1 - push) + 444 * push
     h = 616 - 172 * push
@@ -157,9 +157,8 @@ def focus(canvas, t):
 
 
 PROJECTS = ("Pawtale", "老余口述", "Life Mem", "海马卷卷", "生活小剧场")
-CARD_TIMES = tuple(start for start, *_ in CUES[4:8]) + (41.72,)
 CARD_OUT = 24.55
-FIFTH_OUT = 43.08
+FIFTH_OUT = TITLE_TIME
 
 
 def badge(c, index):
@@ -241,11 +240,12 @@ def card(c, index, x, y, scale, opacity, highlight):
 
 
 def project(canvas, t, index):
-    a = t - CARD_TIMES[index]
     fifth = index == 4
+    # Enter visibly on the reaction cut, never over the preceding palm.
+    a = t - CARD_TIMES[index] + (0.055 if fifth else 0)
     exit_at = FIFTH_OUT if fifth else CARD_OUT
     enter = ease(a / 0.23)
-    fade = ease((exit_at - t) / 0.20)
+    fade = ease((exit_at - t) / (0.10 if fifth else 0.20))
     x, y = (236, 134) if fifth else (947, 457)
     if not fifth:
         for k in range(index):

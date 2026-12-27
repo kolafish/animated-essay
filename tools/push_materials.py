@@ -10,6 +10,21 @@ from pathlib import Path
 
 REMOTE = "https://github.com/kolafish/animated-essay.git"
 UPSTREAM = "refs/remotes/origin/main"
+# Only these versioned skill files. Its references are production notes,
+# distinct from a family's private episode reference images.
+SKILL_FILES = {
+    "skills/animated-essay/" + name
+    for name in (
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/plan.md",
+        "references/production.md",
+        "scripts/episode.py",
+        "scripts/staging.py",
+        "scripts/rehearse.py",
+        "scripts/finish.py",
+    )
+}
 # Only published asset directories and selected takes. Check intermediate
 # commits too, so deleting a private file in the last commit cannot hide it.
 SHARED = re.compile(
@@ -35,11 +50,11 @@ def check_commit(commit):
     fields = diff.split("\0")
     for meta, name in zip(fields[::2], fields[1::2]):
         mode = meta.split()[1]
-        if (
-            mode not in ("100644", "100755", "000000")
-            or not SHARED.fullmatch(name)
-            or set(name.split("/")) & {"cache", "raw", "references", "frames", "work"}
-        ):
+        private = {"cache", "raw", "references", "frames", "work"}
+        allowed = name in SKILL_FILES or (
+            SHARED.fullmatch(name) and not private.intersection(name.split("/"))
+        )
+        if mode not in ("100644", "100755", "000000") or not allowed:
             raise ValueError(f"提交 {commit[:8]} 含未列入自动推送范围的路径 {name!r}")
 
 

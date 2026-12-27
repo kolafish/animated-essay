@@ -26,7 +26,7 @@ def ffmpeg(*args):
 
 def count_sheet(movie, target):
     # Four successive counts, the unexpected fifth and the final composition.
-    select = "+".join(f"eq(n,{2 * (f - 1)})" for f in (174, 205, 240, 274, 506, 526))
+    select = "+".join(f"eq(n,{2 * (f - 1)})" for f in (174, 205, 240, 274, 514, 534))
     ffmpeg(
         "-i",
         movie,
@@ -112,7 +112,7 @@ def package(target):
 
 在「01 · 冬天的奥森」中选中妈妈的面部网格，打开形态键，可以调整嘴角、眼神和眉毛。第 346 帧她避开孩子的目光，第 361–379 帧切到低枝上的乌鸦，第 380 帧回到妈妈的近景。乌鸦和栖枝的特写模型只在这个镜头里显示。
 
-第 482–507 帧是手部特写。拇指在第 486–505 帧慢慢展开。第 508 帧切回小孩哥看妈妈的反应。全片 45 秒，工程为 12 fps。发布版为 1920×1080，开场跟拍与手部特写另渲染了 35 和 25 个半帧，以 24 fps 播放。
+第 482–507 帧是手部特写。先停住四指，第 490.5–494 帧弹开拇指。第 508 帧切回小孩哥，左上角出现第五项。全片 45 秒，工程为 12 fps。发布版为 1920×1080，开场跟拍与手部特写另渲染了 35 和 25 个半帧，以 24 fps 播放。
 
 audio/mom-reading.wav 和 audio/boy-dialogue.wav 分别是妈妈和小孩哥的干声。另附 video/walk.srt 中文字幕。
 """
@@ -155,7 +155,7 @@ def main():
         "--package", action="store_true", help="同时生成含双人混音与独立干声的工程包"
     )
     parser.add_argument(
-        "--clips", action="store_true", help="另导出开场、乌鸦和手部慢镜头"
+        "--clips", action="store_true", help="另导出开场、乌鸦和手部特写"
     )
     args = parser.parse_args()
     frame = EP / "frames" / "aosen" / f"f{args.frame:04d}.png"

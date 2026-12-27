@@ -2,7 +2,7 @@
 
 import numpy as np
 from import_lines import SR, gain, pan, sample
-from timeline import CUES, OPEN_END, TITLE
+from timeline import CARD_TIMES, OPEN_END, TITLE
 
 
 def effects(bed):
@@ -33,16 +33,20 @@ def effects(bed):
     place(4.36, bubble, -13, -0.19)
 
     # Use one recognisable touch sound, stepping up with each counted project.
-    for index, (hz, delay) in enumerate(
-        zip((988, 1109, 1245, 1480), (0.10, 0.10, 0.10, 0.11))
+    for at, hz, delay, side in zip(
+        CARD_TIMES,
+        (988, 1109, 1245, 1480, 1661),
+        (0.10, 0.10, 0.10, 0.11, 0.055),
+        (0.20, 0.20, 0.20, 0.20, -0.20),
+        strict=True,
     ):
         tone = ring(toe, hz, 0.066, 0.09) + 0.28 * ring(toe, hz * 2.01, 0.029)
-        place(CUES[4 + index][0] + delay, tone, -11.0, -0.20)
+        place(at + delay, tone, -11.0, side)
 
     heel = strike(39.306, 0.004)
     knock = ring(heel, 358, 0.026) + 0.82 * ring(heel, 920, 0.012)
     knock += 0.51 * ring(heel, 1890, 0.008)
-    place(OPEN_END - 0.12, knock, -10.5)
+    place(OPEN_END, knock, -10.5)
 
     # A broad rubber impact, a dry paper edge and the spring settling back.
     stamp = ring(heel, 160, 0.038, -0.21) + 0.58 * ring(heel, 335, 0.025)

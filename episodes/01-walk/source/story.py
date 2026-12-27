@@ -14,6 +14,7 @@ from timeline import (
     FRAMES,
     HAND_IN,
     HAND_OUT,
+    PAIRED_PROFILES,
     SIZE,
     SUBFRAMES,
     TITLE,
@@ -28,6 +29,18 @@ CHECK = EP / "cache" / "aosen"
 
 def portraits(s):
     cast = walkrig.load_people()
+    # In the paired profiles the hair covers the lobe. Occlude the stud
+    # through each cut without modifying the shared portrait collection.
+    (stud,) = [
+        o
+        for o in cast[0].all_objects
+        if o.name.startswith("金耳钉") and o.location.x < 0
+    ]
+    for shot in PAIRED_PROFILES:
+        for f in (shot.start - 1, shot.start, shot.stop - 1, shot.stop):
+            stud.hide_render = stud.hide_viewport = f in shot
+            for prop in ("hide_render", "hide_viewport"):
+                stud.keyframe_insert(data_path=prop, frame=f)
     s.view_settings.view_transform = "Standard"
     s.cycles.use_denoising = True
     s.cycles.denoising_use_gpu = True

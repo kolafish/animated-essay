@@ -362,6 +362,11 @@ def arms(outer, root, bones, skin):
                 target = raised
                 angles = show
                 gesture(f, curl)
+                # Sample the actual thumb arc even during a seven-tick release.
+                half = t + 0.5 / FPS
+                if OPEN_START <= half < OPEN_END:
+                    bend = 0.85 * (1 - ease(half, OPEN_START, OPEN_END))
+                    gesture(f + 0.5, [bend, *curl[1:]])
             else:
                 pad = handshape.pad(0)
                 for j, q in enumerate(cues[1:], start=1):

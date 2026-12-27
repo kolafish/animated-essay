@@ -5,8 +5,10 @@ SECONDS = 45
 FRAMES = SECONDS * FPS
 SIZE = (1920, 1080)
 HAND_IN, HAND_OUT = 40.08, 42.25
-OPEN_START, OPEN_END = 40.38, 41.92
-TITLE = 43.08
+# Hold four for 17 output ticks, then release the thumb in seven ticks.
+OPEN_START, OPEN_END = 979 / 24, 986 / 24
+TITLE = HAND_OUT + 1.25
+PAIRED_PROFILES = (range(106, 142), range(433, 473))
 # Frames are 1-based in Blender. Never sample into the returning reaction shot.
 HAND_FRAMES = range(round(HAND_IN * FPS) + 1, round(HAND_OUT * FPS) + 1)
 TRACK_FRAMES = range(16, 52)
@@ -49,6 +51,8 @@ CUES = (
     (33.55, 35.60, "mom", "还有一个更新的呢。"),
     (36.00, 39.25, "mom", "我开始做一个视频版的生活小剧场了。"),
 )
+
+CARD_TIMES = tuple(start for start, *_ in CUES[4:8]) + (HAND_OUT,)
 
 DURATIONS = (
     1.84,

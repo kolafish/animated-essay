@@ -12,6 +12,7 @@ from timeline import (
     FRAMES,
     HAND_FRAMES,
     MOTHER_CLOSE,
+    PAIRED_PROFILES,
     render_ranges,
 )
 
@@ -82,7 +83,7 @@ def build(master, aosen):
         guide.write(
             "在小孩哥集合下选择「左手 · 计数」或「右手 · 点数」。五根手指各有六档弯曲形态键。\n"
             "手掌上的「掌纹坐标」与手形一起弯曲。第 506 帧可查看完全张开的左手。\n"
-            "第 157、193、229、259 帧依次点数，第 482 至 507 帧为拇指特写。\n第 486 帧开始松开，至第 505 帧完全打开。第 508 帧回到小孩哥抬眼的近景。\n\n"
+            "第 157、193、229、259 帧依次点数，第 482 至 507 帧为拇指特写。\n第 490.5 帧弹开拇指，至第 494 帧完全打开。第 508 帧回到小孩哥抬眼的近景，出现第五项。\n\n"
         )
     for a, b, who, text in CUES:
         person = "小孩哥" if who == "boy" else "妈妈"
@@ -149,7 +150,15 @@ def main():
             hand = bpy.data.objects[name]
             assert len(hand.data.shape_keys.key_blocks) == 31
             print(name, len(hand.data.vertices), "control vertices")
-        for f in (157, 193, 229, 259, 506):
+        for f, expected in (
+            (157, 1),
+            (193, 2),
+            (229, 3),
+            (259, 4),
+            (490, 4),
+            (494, 5),
+            (506, 5),
+        ):
             primary = bpy.data.scenes["01 · 冬天的奥森"]
             primary.frame_set(f)
             shapes = bpy.data.objects["左手 · 计数"].data.shape_keys.key_blocks
@@ -159,7 +168,7 @@ def main():
                 if sum(k.value for k in shapes if k.name.startswith(digit)) < 0.05
             ]
             print(f, "open digits", opened)
-            assert len(opened) == (157, 193, 229, 259, 506).index(f) + 1
+            assert len(opened) == expected
         for f in (
             HAND_FRAMES[0] - 1,
             HAND_FRAMES[0],
@@ -214,7 +223,14 @@ def main():
                     ob.hide_render == (f not in CROW_FRAMES) for ob in (feather, perch)
                 )
                 assert (sun.angle > 0.1) == any(f in r for r in MOTHER_CLOSE)
-            print("Crow, perch and key light cuts verified")
+            studs = [o for o in primary.objects if o.name.startswith("金耳钉")]
+            assert len(studs) == 2
+            for shot in PAIRED_PROFILES:
+                for f in (shot.start - 1, shot.start, shot.stop - 1, shot.stop):
+                    primary.frame_set(f)
+                    for stud in studs:
+                        assert stud.hide_render == (f in shot and stud.location.x < 0)
+            print("Crow, perch, earring and key light cuts verified")
         primary.frame_set(31)
         for im in bpy.data.images:
             if im.source == "FILE":

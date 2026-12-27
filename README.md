@@ -16,11 +16,25 @@
 sh episodes/01-walk/rebuild.sh
 ```
 
-打开 `episodes/01-walk/video/aosen-quick.mp4` 就能看完整的 45 秒。脚本将仓库里的无字动画、13 句对白、环境声、字幕和插图合在一起，检查音画同步、响度、[手机推近](episodes/01-walk/video/phone-focus.jpg)、五张项目卡片和手部慢镜头。首次运行需要下载 Python 依赖。无需 Blender、配音账号或私人截图。
+打开 `episodes/01-walk/video/aosen-quick.mp4` 就能看完整的 45 秒。脚本将仓库里的无字动画、13 句对白、环境声、字幕和插图合在一起，检查音画同步、响度、[手机推近](episodes/01-walk/video/phone-focus.jpg)、五张项目卡片、提示音声像和手部特写。首次运行需要下载 Python 依赖。无需 Blender、配音账号或私人截图。
 
 要改三维表演，可在新下载的仓库里运行 `sh episodes/01-walk/rebuild.sh full`。它会从人物模型和场景代码生成 Blender 工程、逐帧渲染，并输出 `episodes/01-walk/video/aosen-dubbed.mp4`。也可以[先试渲一个镜头](episodes/01-walk/README.md#从源码重建)。
 
 ## 做下一集
+
+在 Codex 里使用 [生活小剧场 Skill](skills/animated-essay/SKILL.md)，给一段随笔就可以开始，照片和截图可选。可以像这样描述想拍的场面。
+
+> 用 $animated-essay 做下一集。今天在奥森散步，小孩哥突然停下来，把脚尖对齐跑道上的白线。我们都没说话，我也退回去跟他站齐。沿用冬装，先给我看看分镜。
+
+在新电脑首次安装时，从本仓库根目录执行以下命令。若目标已存在，先核对本地版本。打开新对话即可按名称调用。
+
+```sh
+skills="${CODEX_HOME:-$HOME/.codex}/skills"
+mkdir -p "$skills"
+test -e "$skills/animated-essay" || cp -R skills/animated-essay "$skills/"
+```
+
+Skill 帮助 Codex 从原文排分镜和字幕，调出母子与奥森试位，按新剧情编排三维动作、声音和剪辑，最后核对成片。下一集单独建目录，沿用已经定稿的人物。参考[穿搭与场景清单](skills/animated-essay/references/plan.md)和[制作、返修与复现步骤](skills/animated-essay/references/production.md)。
 
 [动画制作规范](docs/动画制作规范.md) · [可复制的单集检查表](docs/单集检查表.md)
 

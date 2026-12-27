@@ -8,7 +8,19 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
-from timeline import CUES, FPS, FRAMES, HAND_FRAMES, SECONDS, SIZE, TRACK_FRAMES
+from timeline import (
+    CARD_TIMES,
+    CUES,
+    FPS,
+    FRAMES,
+    HAND_FRAMES,
+    OPEN_END,
+    OPEN_START,
+    SECONDS,
+    SIZE,
+    TITLE,
+    TRACK_FRAMES,
+)
 
 EP = Path(__file__).resolve().parents[1]
 MOVIE = EP / "video/aosen-dubbed.mp4"
@@ -56,6 +68,27 @@ def check_dialogue(movie=MOVIE):
         if not np.any(mouth[(time >= start) & (time < end)] > 0.05):
             raise ValueError(f"第 {i} 句缺少口型  {words}")
     print(f"{len(CUES)} 句音频与混音对齐，每句均有口型")
+    check_effects(actual.reshape(-1, 2))
+
+
+def check_effects(decoded):
+    """Match the transient to both decoded channels, even under speech."""
+    from foley import effects
+    from import_lines import read_stereo, sample
+
+    fx = effects(read_stereo("bed.wav"))
+    cues = [(4.25, 561, -1), (OPEN_END, 358, 0)]
+    cues.extend(zip(CARD_TIMES, (988, 1109, 1245, 1480, 1661), (1, 1, 1, 1, -1)))
+    for t, hz, side in cues:
+        span = slice(sample(t), sample(t + 0.32))
+        mono = fx[span].mean(axis=1)
+        peak = np.argmax(abs(np.fft.rfft(mono, n=RATE)))
+        if abs(peak - hz) > 8:
+            raise ValueError(f"{t:.2f} 秒提示音缺失或音高不符")
+        left, right = (mono @ decoded[span]) / (mono @ mono)
+        if min(left, right) < 0.35 or (side and side * (right - left) < 0.03):
+            raise ValueError(f"{t:.2f} 秒拟音与成片不同步或声像错误")
+        print(f"{t:.2f} 秒  {hz} Hz  左 {left:.2f} 右 {right:.2f}")
 
 
 def check_graphics(movie=MOVIE):
@@ -63,7 +96,16 @@ def check_graphics(movie=MOVIE):
     import skia as sk
 
     rows = json.loads((EP / "layers/strips.json").read_text(encoding="utf8"))
-    for f in (55, 60, 68, 174, 209, 244, 274, 510, 532):
+    fifth = [r for r in rows if r["file"].startswith("item5-")]
+    first, end = HAND_FRAMES.stop, round(TITLE * FPS) + 1
+    if (
+        [f for r in fifth for f in range(r["first"], r["end"])]
+        != list(range(first, end))
+        or (end - first) / FPS < 1.2
+        or any(r["first"] < first and r["end"] > HAND_FRAMES.start for r in rows)
+    ):
+        raise ValueError("手部特写须干净，第五项从反应镜头开始并留足阅读时间")
+    for f in (55, 61, 64, 69, 174, 209, 244, 274, first + 5, end + 8):
         (row,) = [r for r in rows if r["channel"] == 2 and r["first"] <= f < r["end"]]
         layer = sk.Image.open(str(EP / "layers" / row["file"]))
         rgba = layer.toarray(colorType=sk.ColorType.kRGBA_8888_ColorType)
@@ -167,7 +209,12 @@ def check_hand(movie=MOVIE):
     # A duplicated 12 fps export would be missing the intermediate poses.
     palm = frames[:, 30:150, 75:225].astype(float)
     motion = np.mean(abs(np.diff(palm, axis=0)), axis=(1, 2))
-    if np.count_nonzero(motion[9:40] > 0.08) < 24:
+    start, end = [
+        round(t * 2 * FPS) - (HAND_FRAMES.start - 1) * 2 for t in (OPEN_START, OPEN_END)
+    ]
+    if np.count_nonzero(motion[:-1:2] > 0.08) < len(HAND_FRAMES) - 3 or (
+        motion[start:end].mean() < 1.5 * motion[5:start].mean()
+    ):
         raise ValueError("请检查拇指展开时的半帧渲染和成片帧率")
     print("掌心特写含连续的中间姿势")
 

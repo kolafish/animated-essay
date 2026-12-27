@@ -1,0 +1,4 @@
+interface:
+  display_name: "生活小剧场"
+  short_description: "把随笔和参考素材拍成新一集，复用妈妈、小孩哥和现有的 Blender 场景"
+  default_prompt: "用 $animated-essay 把下面这段文字和附件做成下一集生活小剧场，沿用定稿人物和适合的场景。"
