@@ -123,6 +123,18 @@ def main():
         help="单独渲染一段带声音的试片，包含起止帧",
     )
     args = p.parse_args()
+    # Direct, step-by-step use on a fresh checkout. Never reset an edited index.
+    if not (EP / "layers/strips.json").exists() and (EP / "release").is_dir():
+        subprocess.run(
+            [
+                sys.executable,
+                EP.parents[1] / "tools/episode_release.py",
+                "restore",
+                EP,
+                "--layers-only",
+            ],
+            check=True,
+        )
     if args.step == "clip":
         if not args.span or not 1 <= args.span[0] <= args.span[1] <= FRAMES:
             p.error(f"clip 需要 --span 起始帧 结束帧，范围为 1–{FRAMES}")

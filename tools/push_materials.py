@@ -2,6 +2,8 @@
 """Local opt-in post-commit hook. Never stages, commits or force pushes."""
 
 import argparse
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -28,16 +30,24 @@ SKILL_FILES = {
 # Only published asset directories and selected takes. Check intermediate
 # commits too, so deleting a private file in the last commit cannot hide it.
 SHARED = re.compile(
-    r"(?:README\.md|\.gitignore|tools/push_materials\.py|docs/[^/]+\.md"
+    r"(?:README\.md|\.gitignore|tools/(?:push_materials|episode_release|test_episode_release)\.py|docs/[^/]+\.md"
     r"|assets/\.gitignore"
-    r"|assets/(?:characters|scenes|portraits)/(?:[\w.-]+/)*(?:\.gitignore|[\w.-]+\.(?:blend|png|jpg|py|md))"
+    r"|assets/portraits/renders/(?:duo|pair|wardrobe)\.png"
+    r"|assets/(?:characters|scenes|portraits)/(?!renders/)(?:[\w.-]+/)*(?:\.gitignore|[\w.-]+\.(?:blend|png|jpg|py|md))"
     r"|episodes/[0-9]+-[a-z0-9-]+/(?:"
     r"\.gitignore|README\.md|requirements(?:-blender)?\.txt|make\.py|rebuild\.sh|双人配音\.command"
     r"|source/[\w.-]+\.(?:py|html|sh)"
-    r"|layers/(?:strips\.json|[\w-]+\.png)"
-    r"|audio/(?:bed\.wav|lines/\d+\.wav|[\w.-]+\.py|(?:mom-)?mouth\.json|双人台词\.txt|试戏/[\w-]+\.mp3)"
-    r"|plates/(?:[\w-]+-safe\.png|[\w-]+\.mp4)"
+    r"|audio/(?:bed\.wav|lines/\d+\.wav|[\w.-]+\.py|(?:mom-)?mouth\.json|双人台词\.txt)"
+    r"|plates/[\w-]+-safe\.png"
     r"|video/[\w-]+\.(?:jpg|srt)))"
+)
+LEGACY = re.compile(
+    r"(?:assets/portraits/renders/[\w-]+\.png|episodes/[0-9]+-[a-z0-9-]+/"
+    r"(?:layers/(?:strips\.json|[\w-]+\.png)|plates/[\w-]+\.mp4|audio/试戏/[\w-]+\.mp3))"
+)
+RELEASE = re.compile(
+    r"episodes/([0-9]+-[a-z0-9-]+)/release/"
+    r"(?:manifest\.json|layers/(?:strips\.json|[\w-]+\.png)|plates/[\w-]+\.mp4)"
 )
 
 
@@ -45,17 +55,63 @@ def git(*args):
     return subprocess.check_output(["git", *args]).decode("utf8").strip("\n")
 
 
+def check_release(commit, episode):
+    """Validate the committed tree, even when a later commit changed it."""
+    root = f"episodes/{episode}/release/"
+    message = git("show", "-s", "--format=%B", commit).splitlines()
+    manifest = json.loads(git("show", f"{commit}:{root}manifest.json"))
+    version = manifest["version"]
+    marker = f"Episode-Release: {episode} {version}"
+    if not re.fullmatch(r"v[1-9]\d*", version) or marker not in message:
+        raise ValueError(f"仅定稿提交可更新归档，请核对提交标记 {marker}")
+    if manifest["format"] != 1:
+        raise ValueError("不支持的归档格式")
+    parent = f"{commit}^"
+    if git("ls-tree", parent, "--", root + "manifest.json"):
+        previous = json.loads(git("show", f"{parent}:{root}manifest.json"))
+        if int(version[1:]) <= int(previous["version"][1:]):
+            raise ValueError("更新定稿必须递增版本")
+    if not re.fullmatch(r"[\w-]+\.mp4", manifest["plate"]):
+        raise ValueError("底片文件名无效")
+    rows = json.loads(git("show", f"{commit}:{root}layers/strips.json"))
+    names = {"layers/strips.json", "plates/" + manifest["plate"]}
+    names.update("layers/" + row["file"] for row in rows)
+    files = manifest["sha256"]
+    if set(files) != names or not all(RELEASE.fullmatch(root + n) for n in names):
+        raise ValueError("归档索引与清单不符")
+    unique = {}
+    for name in sorted(files):
+        unique.setdefault(files[name], root + name)
+    paths = git("ls-tree", "-r", "--name-only", "-z", commit, "--", root)
+    if set(paths.rstrip("\0").split("\0")) != set(unique.values()) | {
+        root + "manifest.json"
+    }:
+        raise ValueError("归档含额外或缺失的文件")
+    for digest, name in unique.items():
+        data = subprocess.check_output(["git", "show", f"{commit}:{name}"])
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"归档内容与校验值不符 {name}")
+
+
 def check_commit(commit):
     diff = git("diff-tree", "--no-commit-id", "--no-renames", "-r", "-z", commit)
     fields = diff.split("\0")
+    releases = set()
     for meta, name in zip(fields[::2], fields[1::2]):
         mode = meta.split()[1]
         private = {"cache", "raw", "references", "frames", "work"}
         allowed = name in SKILL_FILES or (
             SHARED.fullmatch(name) and not private.intersection(name.split("/"))
         )
+        if mode == "000000" and LEGACY.fullmatch(name):
+            allowed = True
+        if match := RELEASE.fullmatch(name):
+            releases.add(match[1])
+            allowed = True
         if mode not in ("100644", "100755", "000000") or not allowed:
             raise ValueError(f"提交 {commit[:8]} 含未列入自动推送范围的路径 {name!r}")
+    for episode in releases:
+        check_release(commit, episode)
 
 
 def main():
@@ -105,6 +161,12 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        KeyError,
+        TypeError,
+    ) as exc:
         print(f"未确认推送成功，本地提交保留。{exc}", file=sys.stderr)
         sys.exit(1)

@@ -35,8 +35,16 @@ ffmpeg -hide_banner -nostats -i "$EP/video/episode.mp4" -vn -af ebur128=peak=tru
 
 - PY 是合成环境。bake 用真实帧生成无声无字 `plates/animation.mp4`；quick 用底片、混音和图层输出 `video/episode.mp4`。只动包装或混音可只跑 quick。移动镜头、改表演、口型或灯光要重新渲染受影响的整帧和半帧并更新底片。检查旧缓存。
 - 核对实际编码的帧数、24 fps、时长、声道和尺寸。另按本集改写 `source/verify_cut.py` 的逐句同步、声像、口型、插图、运动与工程包检查。参考综合响度 −15 LUFS，真峰不高于 −1 dBTP。静音看一次，再带声音看同一段。按当集检查表记录证据和未验证项。
-- 需要他人复现时，把审过的 `cache/compiled/timeline.py` 和字幕同步到 `source/timeline.py`、`video/episode.srt`，将依赖、混音和三维程序、已批准音频、图层、无字底片、素材和逐集重建入口一起归档。新克隆用公开时间线，无需私人 plan。提供快速合成和完整渲染两条路径，换目录试打开工程并跑重建。按仓库策略同步，勿整目录暂存。
+
+## 定稿和重建
+
+先读仓库的 `docs/素材同步.md`。仓库的 `tools/episode_release.py` 是归档入口。日常的 `finish.py --bake --quick` 只更新工作底片及成片，不能替代定稿。
+
+1. 新集公开重建前，将已审核的 `cache/compiled/timeline.py` 和字幕同步到 `source/timeline.py`、`video/episode.srt`。把本集的依赖文件、三维脚本、混音程序、定稿语音和环境声、脱敏底图及重建脚本纳入同一版。给每集写好可移植的 `rebuild.sh`，参考第一集的环境准备与 quick、clip、full 三条路径。命令必须从仓库就能运行，不能依赖已安装的个人 Skill、私人 plan、现成混音或工作缓存。
+2. 新集重建脚本在准备环境后调用 `"$PY" "$ROOT/tools/episode_release.py" restore "$EP"`。全渲和试片可加 `--layers-only`。用已选逐句音频离线重混，再调用仓库内的 `skills/animated-essay/scripts/finish.py` 或本集等效脚本。quick 用归档恢复的材料，full 从模型和动作生成，再烘焙本地底片。若有本地改动冲突，保留它并在干净目录验证。
+3. 用户定稿后复查内容和隐私。在本集完成试片、更新底片后，用 `"$PY" "$ROOT/tools/episode_release.py" freeze "$EP" --version v1` 归档。默认工作底片为 `animation.mp4`，第一集加 `--plate aosen.mp4`。有新版时读取已有清单递增版本。仅纳入无声无字底片和索引引用的图层。再用 `verify "$EP"` 检查清单和文件。
+4. 明确暂存公开源、定稿素材和该集 `release/`。在干净副本跑快速整片重建、三维试片和换目录工程检查。核对字幕、听感、时长和画幅。有授权时使用单独一行提交标记 `Episode-Release: 01-walk v1`，按实际集名和版本替换。核对远端 main 后再发 `episode-01-walk-v1` 这类标签。旧标签原样保留。提供精确的重建命令与验证结果。
 
 ## 第一集返修的专用入口
 
-`sh episodes/01-walk/rebuild.sh` 仅合成已发布底片。干净副本用 `sh episodes/01-walk/rebuild.sh clip 482 507` 试镜头，`full` 重新渲染。已编辑工程先保存，分步命令看该集 README。prepare 生成混音、口型与 SRT；改图层另跑 layers.py。改三维后从源码重建工程、更新 VSE、渲染对应范围、导出、更新底片和验证。单跑 --dubbed 可能复用旧画面。修改同步到图层索引、工程说明、试听片、预览图与文档。检查新旧版同一段，不能凭代码变化判断效果。
+`sh episodes/01-walk/rebuild.sh` 自动恢复并合成已发布底片。干净副本用 `sh episodes/01-walk/rebuild.sh clip 482 507` 试镜头，`full` 重新渲染。已编辑工程先保存，分步命令看该集 README。修改工作图层时直接用当集 source/plate.py 合成本地版。prepare 生成混音、口型与 SRT；改图层另跑 layers.py。改三维后从源码重建工程、更新 VSE、渲染对应范围、导出、更新底片和验证。单跑 --dubbed 可能复用旧画面。修改同步到图层索引、工程说明、试听片、预览图与文档。检查新旧版同一段，不能凭代码变化判断效果。

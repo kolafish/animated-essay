@@ -30,6 +30,8 @@ setup() {
 }
 setup .venv 3.12 requirements.txt
 run() { .venv/bin/python -u make.py "$@"; }
+restore() { .venv/bin/python ../../tools/episode_release.py restore "$PWD" "$@"; }
+if [ "$mode" = quick ]; then restore; else restore --layers-only; fi
 run check
 if [ "$mode" != quick ] && [ -z "${BLENDER_PYTHON:-}" ]; then
   setup .env-blender 3.13 requirements-blender.txt

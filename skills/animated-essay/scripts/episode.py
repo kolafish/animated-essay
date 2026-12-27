@@ -12,10 +12,15 @@ from tempfile import TemporaryDirectory
 FPS = 12
 IGNORE = """/cache/
 /frames/
+/layers/
+/plates/*.mp4
+/plates/tmp*/
+/video/tmp*/
 /.venv/
 /.env-blender/
 /*.blend
 /audio/raw/
+/audio/试戏/
 /audio/*.wav
 !/audio/bed.wav
 /video/*.mp4

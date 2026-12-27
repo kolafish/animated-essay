@@ -1,2 +1,6 @@
 /work/
 *.blend[0-9]*
+/renders/*
+!/renders/duo.png
+!/renders/pair.png
+!/renders/wardrobe.png

@@ -81,10 +81,12 @@ def main():
     assert tuple(lineup.size) == (round(1536 * 2.28), 1536)
     print("lineup", *lineup.size)
     bpy.data.images.remove(lineup)
-    for name in w.NAMES:
-        im = bpy.data.images.load(
-            str(root / "renders" / (name + ".png")), check_existing=False
-        )
+    for index, name in enumerate(w.NAMES):
+        image = root / "renders" / (name + ".png")
+        if not image.is_file():
+            relative = f"mother-outfits/{name}.png" if index else "mother.png"
+            image = w.studio.CHARACTERS / relative
+        im = bpy.data.images.load(str(image), check_existing=False)
         assert tuple(im.size) == (1024, 1536), name
         values = np.empty(len(im.pixels), dtype="f")
         im.pixels.foreach_get(values)

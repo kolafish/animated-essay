@@ -10,13 +10,15 @@
 
 ## 生成这支视频
 
+要重现第一集定稿，请下载 [v1 源码包](https://github.com/kolafish/animated-essay/archive/refs/tags/episode-01-walk-v1.zip) 并解压。日常制作使用 main，版本标签固定当时的脚本、配音和素材。
+
 在 macOS 或 Linux 准备好 [uv](https://docs.astral.sh/uv/) 和带有 `ffprobe`、`libx264` 的 FFmpeg。下载仓库后，在根目录运行一条命令。
 
 ```sh
 sh episodes/01-walk/rebuild.sh
 ```
 
-打开 `episodes/01-walk/video/aosen-quick.mp4` 就能看完整的 45 秒。脚本将仓库里的无字动画、13 句对白、环境声、字幕和插图合在一起，检查音画同步、响度、[手机推近](episodes/01-walk/video/phone-focus.jpg)、五张项目卡片、提示音声像和手部特写。首次运行需要下载 Python 依赖。无需 Blender、配音账号或私人截图。
+打开 `episodes/01-walk/video/aosen-quick.mp4` 就能看完整的 45 秒。脚本先核验[本集定稿](episodes/01-walk/release/manifest.json)，自动恢复底片和图层。下载源码 ZIP 或浅克隆均可，无需拉取 Git 历史。脚本将仓库里的无字动画、13 句对白、环境声、字幕和插图合在一起，检查音画同步、响度、[手机推近](episodes/01-walk/video/phone-focus.jpg)、五张项目卡片、提示音声像和手部特写。首次运行需要下载 Python 依赖。无需 Blender、配音账号或私人截图。
 
 要改三维表演，可在新下载的仓库里运行 `sh episodes/01-walk/rebuild.sh full`。它会从人物模型和场景代码生成 Blender 工程、逐帧渲染，并输出 `episodes/01-walk/video/aosen-dubbed.mp4`。也可以[先试渲一个镜头](episodes/01-walk/README.md#从源码重建)。
 
@@ -46,13 +48,13 @@ Skill 帮助 Codex 从原文排分镜和字幕，调出母子与奥森试位，�
 | 跑道、树林、冬日光照、四种鸟 | [独立场景](assets/scenes/aosen-winter/README.md) 保留机位与鸟的动作，可以换人物。 |
 | 人物表演、运镜、配音和合成 | 按[第一集的重建说明](episodes/01-walk/README.md#从源码重建)生成可编辑工程、预览、成片和工程包。 |
 
-仓库保留可重建的素材和脚本。实拍参考、原始截图、临时录音、逐帧渲染和成片留在本地。维护者可查看[提交后同步素材的设置](docs/素材同步.md)。下载仓库或生成视频都不会启用推送。
+日常只同步代码、规范、定稿素材和少量预览。单集定稿时更新一次 `release/`，用版本标签固定当时的代码和素材。制作人员参见[日常同步与定稿归档](docs/素材同步.md)。实拍参考、原始截图、临时录音、逐帧渲染和成片留在本地。下载仓库或生成视频都不会启用推送。
 
 ## 母子三维定妆
 
 [<img src="assets/portraits/renders/duo.png" alt="妈妈和小孩哥的冬装三维近景" width="640">](assets/portraits/renders/duo.png)
 
-[冬装模型与多角度预览](assets/portraits/README.md) · [Blender 人物工程](assets/portraits/winter-pair.blend) · [全身合照](assets/portraits/renders/pair.png) · [白模](assets/portraits/renders/clay-duo.png)
+[冬装模型与预览生成方法](assets/portraits/README.md) · [Blender 人物工程](assets/portraits/winter-pair.blend) · [全身合照](assets/portraits/renders/pair.png)
 
 第一集用这对冬装角色完成了散步、转头、眨眼、说话和数手指的动作。妈妈的五套穿搭共用同一套脸部、眼睛、耳饰与卷发网格。
 

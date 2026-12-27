@@ -17,3 +17,14 @@ blender/assets/frames/
 blender/assets/test*.png
 assets/frame-*.png
 *.zip
+
+# Working renders never enter a daily sync. Final snapshots live in release/.
+/episodes/*/layers/
+/episodes/*/plates/*.mp4
+/episodes/*/frames/
+/episodes/*/cache/
+/episodes/*/video/*.mp4
+/episodes/*/video/tmp*/
+/episodes/*/plates/tmp*/
+/episodes/*/audio/raw/
+/episodes/*/audio/试戏/

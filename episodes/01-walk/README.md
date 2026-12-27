@@ -18,7 +18,7 @@
 
 小孩哥问完，妈妈愣了一下。画面左边从 4.25 秒起浮现整个手机桌面，5 秒开始用约半秒推近到海马卷卷的图标和名称，右边始终看得见妈妈的反应。其他应用、文件夹、角标和状态栏已在[手机底图](plates/phone-safe.png)中模糊处理。
 
-修改 [captions.py](source/captions.py) 的 `focus` 后，运行 `"$EP/.venv/bin/python" "$EP/source/layers.py" --phone-only` 更新第 52–72 帧，再跑快速合成。第 52 帧为透明过渡。清单里第四个项目的图层与这个镜头分开。更换截图时可参考 [mask_phone.sh](source/mask_phone.sh)，先按实际位置标定清晰区域，只在本地缓存生成并检查底图。复现本集无需运行这个脚本。
+修改 [captions.py](source/captions.py) 的 `focus` 后，运行 `"$EP/.venv/bin/python" "$EP/source/layers.py" --phone-only` 更新第 52–72 帧，再运行 `"$EP/.venv/bin/python" "$EP/source/plate.py"` 预览工作版。第 52 帧为透明过渡。清单里第四个项目的图层与这个镜头分开。更换截图时可参考 [mask_phone.sh](source/mask_phone.sh)，先按实际位置标定清晰区域，只在本地缓存生成并检查底图。复现本集无需运行这个脚本。
 
 ## 从一数到五
 
@@ -132,7 +132,13 @@ EP=episodes/01-walk
 | 从模型试渲手机镜头 | `sh episodes/01-walk/rebuild.sh clip 52 72` | `cache/clips/0052-0072.mp4` |
 | 从模型重新渲染全片并打包 | `sh episodes/01-walk/rebuild.sh full` | `aosen.blend`、`video/aosen-dubbed.mp4`、`video/aosen-blender.zip` |
 
-默认使用 CPU，支持 Metal 的 Mac 可以在后两条命令末尾加 `--metal`。快速版使用 [无声底片](plates/aosen.mp4)，保留全部 60 个中间帧。底片已经压缩，快速合成与逐帧导出会有细微画质差异。三维模型、灯光或动作有变化时，先完整渲染，再运行 `episodes/01-walk/.venv/bin/python episodes/01-walk/source/plate.py --bake` 更新底片。仅改字幕、手机插图或混音可直接重跑快速版。
+默认使用 CPU，支持 Metal 的 Mac 可以在后两条命令末尾加 `--metal`。快速版使用[归档里的无声底片](release/plates/aosen.mp4)，保留全部 60 个中间帧。底片已经压缩，快速合成与逐帧导出会有细微画质差异。三维模型、灯光或动作有变化时，先完整渲染，再运行 `episodes/01-walk/.venv/bin/python episodes/01-walk/source/plate.py --bake` 更新底片。仅改字幕、手机插图或混音可合成本地版。
+
+### 日常编辑与定稿
+
+[归档清单](release/manifest.json)记录底片、图层索引和每个文件的 SHA-256。v1 的 79 份图层使用 60 张不同的 PNG。完整克隆、浅克隆和源码 ZIP 都包含恢复所需的数据。运行重建入口会核验清单并还原原文件名。试片和全渲只恢复图层。恢复遇到手改文件会停止并保留它。
+
+日常编辑用下面的分步命令。首次准备先恢复工作副本，修改后用 `"$PY" "$EP/source/plate.py"` 合成本地版，改三维时先更新底片。工作目录 `layers/` 和 `plates/*.mp4` 不随提交同步。确认定稿后才按[归档步骤](../../docs/素材同步.md)发布新版。
 
 ### 分步执行
 
@@ -145,6 +151,7 @@ uv pip install --python "$EP/.venv/bin/python" -r "$EP/requirements.txt"
 uv venv --python 3.13 "$EP/.env-blender"
 uv pip install --python "$EP/.env-blender/bin/python" -r "$EP/requirements-blender.txt"
 PY="$EP/.venv/bin/python"
+"$PY" tools/episode_release.py restore "$EP"
 "$PY" "$EP/make.py" check
 "$PY" "$EP/make.py" prepare
 "$PY" "$EP/make.py" preview --frames 4 62 310 364 506

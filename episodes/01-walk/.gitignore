@@ -28,5 +28,5 @@ __pycache__/
 
 # Movies stay local. Only the final contact sheets and subtitles are shared.
 /video/*.mp4
-/layers/title-49[5-9].png
-/layers/title-500.png
+/layers/
+/plates/*.mp4
