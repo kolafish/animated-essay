@@ -127,7 +127,7 @@ def use_dialogue(master, dubbed):
 def final_cut(master):
     """Assemble the release clock without rescaling the animator's 12 fps rig."""
     from exposures import boundary, output_rows
-    from timing import OUTPUT_FPS, OUTPUT_FRAMES, OUTPUT_SECONDS, to_output
+    from timing import OUTPUT_FPS, OUTPUT_FRAMES, OUTPUT_SECONDS, TITLE_HOLD, to_output
 
     movie = EP / "plates/aosen.mp4"
     if not movie.is_file():
@@ -184,7 +184,8 @@ def final_cut(master):
         f"03 · 定稿　{OUTPUT_SECONDS:.3f} 秒，{OUTPUT_FRAMES} 帧，{OUTPUT_FPS} fps。\n"
         "轨道 1 为无字底片，2 为插图，3 为字幕。4 至 6 为三种混音，默认只启用双人对白。\n"
         "01 和 02 保留 12 fps 动作帧号及源时钟。修改三维动作后，用仓库脚本重新渲染并导出。\n"
-        "以试听版的 1.12 倍为基础，妈妈再快 6%，小孩哥再快 10%。最后两句数落保留逐字重音和连读。\n\n"
+        "以试听版的 1.12 倍为基础，妈妈再快 6%，小孩哥再快 10%。最后两句数落保留逐字重音和连读。\n"
+        f"片名定格延长 {TITLE_HOLD} 帧，远处一声鸟鸣渐弱。\n\n"
     )
     for a, b, who, text in CUES:
         person = "妈妈" if who == "mom" else "小孩哥"
@@ -246,7 +247,7 @@ def verify_faces(scene):
                 ob.name.startswith("耳前 ·") for ob in face.parent.children_recursive
             )
         else:
-            assert face["额头两颗小痘"] == 2
+            assert face["眉梢上方浅印"] == 1
         rig = face_rig.Face(face.parent)
         assert rig.shell == face
         parts = face.parent.children
@@ -298,6 +299,9 @@ def verify_faces(scene):
         for f in SUBFRAMES:
             assert abs(sum(c.evaluate(f + 0.5) for c in curves) - 1.0) < 1e-5
         if not mom:
+            # The /æ/ in App opens after the two m's in Mem, then the lips
+            # close on /p/ before 今天. Poses are indexed from zero.
+            assert any(v >= 3 for v in poses[251:254]) and poses[254] < 3
             for f in range(508, FRAMES + 1):
                 assert poses[f - 1] == 2
                 opening = sum(

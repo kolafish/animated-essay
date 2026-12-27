@@ -4,11 +4,12 @@ from bisect import bisect_left
 from itertools import pairwise
 
 from timeline import FPS, FRAMES, SUBFRAMES
-from timing import OUTPUT_FPS, OUTPUT_FRAMES, source_tick
+from timing import MOTION_FRAMES, OUTPUT_FPS, OUTPUT_FRAMES, source_tick
 
 assert OUTPUT_FPS == FPS * 2
 TICKS = tuple(source_tick(i) for i in range(OUTPUT_FRAMES))
-assert all(a < b for a, b in pairwise(TICKS))
+assert all(a < b for a, b in pairwise(TICKS[:MOTION_FRAMES]))
+assert all(t == TICKS[-1] for t in TICKS[MOTION_FRAMES:])
 assert TICKS[0] == 0 and TICKS[-1] == 2 * FRAMES - 1
 
 

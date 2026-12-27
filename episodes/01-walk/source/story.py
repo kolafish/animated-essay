@@ -133,15 +133,21 @@ def lens(t):
     if HAND_IN <= t < HAND_OUT:
         push = acting.ease(t, HAND_IN, HAND_OUT)
         center = acting.loc(t, False)
-        return shot(
+        eye, aim, lens_mm = shot(
             -0.943,
             1.255 - 0.053 * push,
             0.956,
             0.256 - 0.028 * push,
             1.058,
-            122,
+            135,
             -0.326,
         )
+        # Keep the raised collar outside the left edge at the end of the
+        # push. Translate in the image plane to stay focused on the palm.
+        right = (aim - eye).cross(V((0, 0, 1))).normalized()
+        up = right.cross((aim - eye).normalized())
+        offset = 0.022 * right - 0.012 * up
+        return eye + offset, aim + offset, lens_mm
     if t < TITLE:
         return shot(0.82, 2.39, 1.25, 0.59, 1.169, 62, 0.24)
     return shot(0.48, 5.60 + 0.06 * (t - TITLE), 1.23, 0.94, 0.89, 47)

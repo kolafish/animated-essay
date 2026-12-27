@@ -21,7 +21,14 @@ from timeline import (
     TITLE,
     TRACK_FRAMES,
 )
-from timing import OUTPUT_FPS, OUTPUT_FRAMES, OUTPUT_SECONDS, to_output
+from timing import (
+    MOTION_FRAMES,
+    OUTPUT_FPS,
+    OUTPUT_FRAMES,
+    OUTPUT_SECONDS,
+    TITLE_HOLD,
+    to_output,
+)
 
 EP = Path(__file__).resolve().parents[1]
 MOVIE = EP / "video/aosen-dubbed.mp4"
@@ -73,6 +80,14 @@ def check_dialogue(movie=MOVIE):
         if not np.any(mouth[(time >= start) & (time < end)] > 0.05):
             raise ValueError(f"第 {i} 句缺少口型  {words}")
     print(f"{len(CUES)} 句音频与混音对齐，每句均有口型")
+    tail = slice(2 * MOTION_FRAMES * (RATE // OUTPUT_FPS), len(track))
+    call = actual[tail].reshape(-1, 2)
+    if (
+        np.std(call) < 1e-5
+        or np.corrcoef(track[tail], actual[tail])[0, 1] < 0.92
+        or np.std(call[-RATE // 10 :]) > 0.15 * np.std(call[: RATE // 2])
+    ):
+        raise ValueError("片名定格期间的公园声与鸟鸣应随母带渐弱")
     check_effects(actual.reshape(-1, 2))
 
 
@@ -104,6 +119,12 @@ def check_graphics(movie=MOVIE):
     import skia as sk
 
     rows = json.loads((EP / "layers/strips.json").read_text(encoding="utf8"))
+    (caption,) = [r for r in rows if r["file"] == "line-07.png"]
+    if (
+        caption["name"] != "然后又是 Life Mem App"
+        or not caption["first"] <= 253 < caption["end"]
+    ):
+        raise ValueError("请从更新后的第七句重建 App 字幕")
     fifth = [r for r in rows if r["file"].startswith("item5-")]
     first, end = HAND_FRAMES.stop, round(TITLE * FPS) + 1
     if (
@@ -139,6 +160,29 @@ def check_graphics(movie=MOVIE):
     print(
         f"手机推近、五张项目卡片和片名均与图层一致，第五项停留 {boundary(end) - boundary(first)} 帧"
     )
+    # Include the last moving exposure in this comparison. The extra 22
+    # exposures hold picture and title together, with audio free to decay.
+    raw = decode(
+        "-ss",
+        str((MOTION_FRAMES - 1) / OUTPUT_FPS),
+        "-i",
+        movie,
+        "-frames:v",
+        str(TITLE_HOLD + 1),
+        "-vf",
+        "scale=320:180",
+        "-pix_fmt",
+        "gray",
+        "-f",
+        "rawvideo",
+    )
+    tail = np.frombuffer(raw, np.uint8).reshape(TITLE_HOLD + 1, 180, 320)
+    if (
+        tail[0].std() < 12
+        or np.abs(tail.astype(float) - tail[0]).mean(axis=(1, 2)).max() > 1.0
+    ):
+        raise ValueError("片名定格缺失或片尾出现切黑")
+    print(f"片名多停 {TITLE_HOLD} 帧，最后一帧仍在画面内")
 
 
 def check_loudness(movie=MOVIE):

@@ -1,4 +1,4 @@
-"""Regression checks for the approved v2 cut. No renders or local cache needed."""
+"""Dialogue, exposure and end-hold checks. No renders or local cache needed."""
 
 import unittest
 from itertools import pairwise
@@ -10,11 +10,13 @@ from timing import (
     BLOCKS,
     BOY,
     MOM,
+    MOTION_FRAMES,
     OUTPUT_FPS,
     OUTPUT_FRAMES,
     OUTPUT_SECONDS,
     REPLY,
     SAMPLE_RATE,
+    TITLE_HOLD,
     to_output,
     to_source,
 )
@@ -23,9 +25,11 @@ from timing import (
 class TimingTests(unittest.TestCase):
     def test_approved_dialogue(self):
         self.assertEqual((BASE, MOM, BOY), (1.12, 1.06, 1.10))
-        self.assertEqual(OUTPUT_FRAMES, 899)
+        self.assertEqual((MOTION_FRAMES, TITLE_HOLD, OUTPUT_FRAMES), (899, 22, 921))
+        self.assertEqual(CUES[6], (19.1, 21.35, "boy", "然后又是 Life Mem App，"))
+        self.assertLess(CUES[6][1], CUES[7][0])
         self.assertEqual(OUTPUT_FPS, 24)
-        self.assertEqual(round(OUTPUT_SECONDS * SAMPLE_RATE), 1_798_000)
+        self.assertEqual(round(OUTPUT_SECONDS * SAMPLE_RATE), 1_842_000)
         starts = [round(to_output(a) * 1000) for a, *_ in CUES]
         self.assertEqual(
             starts,
@@ -64,14 +68,14 @@ class TimingTests(unittest.TestCase):
                 to_output(start + src / SAMPLE_RATE) - to_output(start),
                 cut / SAMPLE_RATE / BOY,
             )
-        for i in range(OUTPUT_FRAMES):
+        for i in range(MOTION_FRAMES):
             t = (i + 0.5) / OUTPUT_FPS
             self.assertAlmostEqual(to_output(to_source(t)), t)
-        self.assertTrue(all(a < b for a, b in pairwise(TICKS)))
+        self.assertTrue(all(a < b for a, b in pairwise(TICKS[:MOTION_FRAMES])))
         self.assertEqual((TICKS[0], TICKS[-1]), (0, 2 * FRAMES - 1))
 
     def test_clips_and_artwork(self):
-        self.assertEqual(span(1, FRAMES), range(899))
+        self.assertEqual(span(1, FRAMES), range(921))
         self.assertEqual(span(16, 51), range(26, 86))
         self.assertEqual(span(482, 507), range(793, 840))
         self.assertEqual(span(508, 522), range(840, 866))
@@ -81,7 +85,7 @@ class TimingTests(unittest.TestCase):
         self.assertEqual(art[-1]["end"], OUTPUT_FRAMES + 1)
         self.assertTrue(all(x["end"] == y["first"] for x, y in pairwise(art)))
         self.assertEqual(labels[0], {"first": 1, "end": 2})
-        for i in range(OUTPUT_FRAMES):
+        for i in range(MOTION_FRAMES):
             letter, f = exposure(i)
             self.assertTrue(boundary(f) <= i < boundary(f + 1))
             if letter == "g":
@@ -91,6 +95,15 @@ class TimingTests(unittest.TestCase):
             self.assertLessEqual(
                 abs(to_output((f - 1) / FPS) - i / OUTPUT_FPS), 1 / FPS
             )
+
+    def test_title_hold(self):
+        self.assertEqual(OUTPUT_SECONDS, 38.375)
+        for i in range(MOTION_FRAMES - 1, OUTPUT_FRAMES):
+            self.assertEqual(exposure(i), ("f", FRAMES))
+        self.assertEqual(boundary(FRAMES + 1), OUTPUT_FRAMES)
+        (title,) = output_rows([{"first": 529, "end": FRAMES + 1}])
+        self.assertLess(title["first"], MOTION_FRAMES)
+        self.assertEqual(title["end"], OUTPUT_FRAMES + 1)
 
 
 if __name__ == "__main__":

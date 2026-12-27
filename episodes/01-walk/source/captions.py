@@ -157,7 +157,10 @@ def focus(canvas, t):
     canvas.restore()
 
 
-PROJECTS = ("Pawtale", "老余口述", "Life Mem", "海马卷卷", "生活小剧场")
+PROJECTS = ("Pawtale", "老余口述", "Life Mem App", "海马卷卷", "生活小剧场")
+# The first two projects are explained aloud. Give the unfamiliar names a
+# second line while the boy is counting. Keep the fifth punchline by itself.
+DETAILS = {2: "记下走过的路", 3: "把照片串成日记"}
 CARD_OUT = 24.55
 FIFTH_OUT = TITLE_TIME
 
@@ -212,13 +215,18 @@ def card(c, index, x, y, scale, opacity, highlight):
     c.save()
     c.translate(x, y)
     c.scale(scale, scale)
-    c.saveLayerAlpha(rect(-206, -63, 412, 136), round(255 * opacity))
-    c.drawRoundRect(
-        rect(-178, -36, 356, 84), 26, 26, paint("321B17", alpha=0.29, blur=6)
+    half, h = (178, 42) if index == 4 else (205, 47)
+    c.saveLayerAlpha(
+        rect(-half - 28, -h - 21, 2 * half + 56, 2 * h + 52), round(255 * opacity)
     )
-    c.drawRoundRect(rect(-178, -37, 356, 82), 24, 24, paint(INK))
-    c.drawRoundRect(rect(-178, -42, 356, 84), 24, 24, paint("FFF8E9"))
-    c.drawRoundRect(rect(-178, -42, 356, 84), 24, 24, paint(INK, 2.6))
+    c.drawRoundRect(
+        rect(-half, 6 - h, 2 * half, 2 * h), 26, 26, paint("321B17", alpha=0.29, blur=6)
+    )
+    c.drawRoundRect(rect(-half, 5 - h, 2 * half, 2 * h - 2), 24, 24, paint(INK))
+    panel = rect(-half, -h, 2 * half, 2 * h)
+    c.drawRoundRect(panel, 24, 24, paint("FFF8E9"))
+    c.drawRoundRect(panel, 24, 24, paint(INK, 2.6))
+    c.translate(178 - half, 0)
     c.drawCircle(-137, 0, 23, paint("E8DDCA"))
     c.drawCircle(-137, 0, 23, paint(GOLD, alpha=highlight))
     number = font(31)
@@ -234,8 +242,12 @@ def card(c, index, x, y, scale, opacity, highlight):
     badge(c, index)
     c.restore()
     text = PROJECTS[index]
-    face = font(35 if index != 4 else 34)
-    c.drawString(text, -20, 12, face, paint(INK))
+    if index in DETAILS:
+        c.drawString(text, -20, -5, font(34), paint(INK))
+        c.drawString(DETAILS[index], -20, 29, font(26), paint("704732"))
+    else:
+        face = font(35 if index != 4 else 34)
+        c.drawString(text, -20, 12, face, paint(INK))
     c.restore()
     c.restore()
 
@@ -247,7 +259,7 @@ def project(canvas, t, index):
     exit_at = FIFTH_OUT if fifth else CARD_OUT
     enter = ease(a / 0.23)
     fade = ease((exit_at - t) / (0.10 if fifth else 0.20))
-    x, y = (236, 134) if fifth else (947, 457)
+    x, y = (236, 134) if fifth else (960, 464)
     if not fifth:
         for k in range(index):
             rise = index - 1 - k + enter
@@ -255,7 +267,7 @@ def project(canvas, t, index):
                 canvas,
                 k,
                 x,
-                y - 102 * rise,
+                y - 110 * rise,
                 1 - min(1, rise) * 0.035,
                 fade * (1 - 0.10 * min(1, rise)),
                 1 - min(1, rise),

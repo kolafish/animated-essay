@@ -28,13 +28,22 @@ from import_lines import (
     sample,
 )
 from timeline import CUES, FPS, FRAMES, SECONDS
-from timing import BASE, BLOCKS, OUTPUT_FPS, OUTPUT_FRAMES, SAMPLE_RATE, to_output
-from voice_edit import EMPHASIS, envelope, reply
+from timing import (
+    BASE,
+    BLOCKS,
+    OUTPUT_FPS,
+    OUTPUT_FRAMES,
+    SAMPLE_RATE,
+    TITLE_HOLD,
+    to_output,
+)
+from voice_edit import EMPHASIS, envelope, last_line, reply
 
 CACHE = Path(__file__).resolve().parents[1] / "cache"
 READINGS = CACHE.parent / "audio" / "lines"
 OUTPUT = CACHE / "mix-cut"
 DELIVERY = OUTPUT_FRAMES * SR // OUTPUT_FPS
+LEAD = sample(0.043)
 assert SR == SAMPLE_RATE
 
 
@@ -57,7 +66,7 @@ def dialogue():
             scale = (len(clip) + sample(0.04)) / room
             clip = ffmpeg(clip, f"atempo={scale:.7f}")
         line, rate = align(clip, room, LEVELS_DB[i])
-        offset = min(sample(0.043), (room - len(line)) // 4)
+        offset = min(LEAD, (room - len(line)) // 4)
         first = sample(a) + offset
         last = first + len(line)
         assert sample(a) <= first < last <= sample(b)
@@ -96,6 +105,11 @@ def voice(stem, role):
         a, b = CUES[0][:2]
         line = mono[sample(a) : sample(b)]
         line *= gain(np.interp(np.arange(len(line)) / SR, [0.84, 1.33], [-2.5, 0.4]))
+    else:
+        # Apply after extracting the mouth curve so the acting is unchanged.
+        a, b = CUES[-1][:2]
+        span = slice(sample(a) + LEAD, sample(b))
+        mono[span] = last_line(mono[span])
     # Gentle low-mid cut on the close boy voice, presence on the mother's aside.
     eq = (
         "equalizer=f=270:t=h:w=155:g=-2.7"
@@ -195,6 +209,32 @@ def park_tracks(park, fx):
     return out[:, :2], out[:, 2:] / attenuation
 
 
+def title_tail(bed, park):
+    """Carry the winter air across the title hold, with one receding bird."""
+    hold = TITLE_HOLD * SR // OUTPUT_FPS
+    count = hold + sample(0.78)
+    # The original bed already fades out. Bring up a stretch without footsteps.
+    start = sample(40.42)
+    air = park[start : start + count]
+    t = np.arange(count) / SR
+    fade = np.sin(np.interp(t, [0, 0.675, 0.901, t[-1]], [0, 1, 1, 0]) * np.pi / 2) ** 2
+    bed[-count:] += air * (gain(-1.7) * fade)[:, None]
+
+    # Isolate the 3.28 kHz call in the same recording, without the title chimes.
+    source = park[sample(42.155) : sample(42.595)].mean(axis=1)
+    window = np.hanning(167)
+    band = window * np.cos((2 * np.pi * 3280 / SR) * np.arange(-83, 84))
+    call = np.convolve(source, 2 * band / window.sum(), mode="same")
+    bird = np.interp(np.arange(0, len(call), 0.95), np.arange(len(call)), call)
+    t = np.arange(len(bird)) / SR
+    side = np.interp(t, [0, 0.44], [0.06, 0.38])
+    fade = np.interp(t, [0, 0.083, 0.164, 0.233, 0.41], [0, 0.99, 1, 0.5, 0])
+    start = len(bed) - hold + sample(0.11)
+    bed[start : start + len(bird)] += (2.1 * fade * bird)[:, None] * np.sqrt(
+        np.column_stack((1 - side, 1 + side))
+    )
+
+
 def source_pcm(x):
     """Round as in the original 16-bit source mix, without an intermediate WAV."""
     return np.rint(x * 32767) / 32768
@@ -206,6 +246,8 @@ def final_tracks(stems, park, fx):
     source_mix = source_pcm(source_dialogue + stems["boy"])
     dry = {who: source_pcm(sound) for who, sound in stems.items()}
     bed, reference = park_tracks(source_mix - dry["boy"] - dry["mom"], fx)
+    if TITLE_HOLD:
+        title_tail(bed, park)
     final = {who: np.zeros((DELIVERY, 2)) for who in dry}
     emphasis = envelope(LENGTH, EMPHASIS)
     margin = sample(0.056)

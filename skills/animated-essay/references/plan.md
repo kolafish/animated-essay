@@ -10,7 +10,7 @@
 
 | 需求 | 文件及注意事项 |
 | --- | --- |
-| 奥森冬装母子 | `assets/portraits/winter-pair.blend` 的集合 `01 • 妈妈`、`02 • 小孩哥`。对照 `assets/portraits/renders/pair.png` 的站姿和 `duo.png` 的近景。妈妈斜分长发、耳前清爽、鼻梁两颊有浅雀斑，戴金环，穿浅杏色羊羔绒领白羽绒服、黑色紧身裤和米黄雪地靴。孩子松肩、眼睑放松，短眉上方两颗小痘，深蓝羽绒服里露出单层姜黄摇粒绒领。 |
+| 奥森冬装母子 | `assets/portraits/winter-pair.blend` 的集合 `01 • 妈妈`、`02 • 小孩哥`。对照 `assets/portraits/renders/pair.png` 的站姿和 `duo.png` 的近景。妈妈斜分长发、耳前清爽、鼻梁两颊有浅雀斑，戴金环，穿浅杏色羊羔绒领白羽绒服、黑色紧身裤和米黄雪地靴。孩子松肩、眼睑放松，右眉梢上方一颗浅印，深蓝羽绒服里露出单层姜黄摇粒绒领。 |
 | 角色插图 | `assets/characters/` 中的 `mother-front.png`、`son-front.png` 和 `son-winter.png` 等是定稿透明图。`son.png` 保留早期二维设计，`son-outfits/01-navy-parka.png` 是三维建模所需的原始贴图。发布定妆图时保留这两份输入。 |
 | 妈妈换装 | `assets/portraits/wardrobe.blend` 与 `wardrobe.md`。00 猫咪卫衣、01 条纹针织、02 橄榄绿工装裤、03 麻花开衫、04 白羽绒服。脸壳、发型和金环共享，眉眼、视线和口型可独立表演。日常装的身体是静姿，按镜头绑定。孩子当前三维成套冬装可用，换季先适配。 |
 | 冬天的奥森 | `assets/scenes/aosen-winter/aosen-winter.blend`。集合「冬天的奥森」「镜头与冬阳」，世界「北京 · 晴」。米制，脚底 Z=0，跑道横坐标见 park.track(y)。另排鸟群、乌鸦栖枝和近景草地显隐，移除旧时码。 |

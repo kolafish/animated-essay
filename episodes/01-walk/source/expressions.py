@@ -1,7 +1,7 @@
 """Direct this episode's performance on the shared, already assembled faces."""
 
 from acting import between, ease
-from performance import articulation, contact, details
+from performance import articulation, contact, details, inspiration
 from portrait_rig import face_rig
 from timeline import FPS, HAND_OUT, SUBFRAMES
 
@@ -16,6 +16,9 @@ def build(mom, head):
         blink = min(1, blink * 1.3)
         if mom:
             press, wide, knit, single = details(t)
+            pride, look, _ = inspiration(t)
+            x += (0.34 - x) * look
+            z += (0.34 - z) * look - 0.17 * pride * (1 - look)
             # Keep her uneven brows at rest, easing into the authored reaction.
             single -= 0.32 * (1 - min(1.0, abs(single) * 2.5)) * (1 - meet)
             # On the last syllable let the hand come down, hold a smiling

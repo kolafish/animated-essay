@@ -593,6 +593,8 @@ def drape(hair, outer):
 
 
 def actor(mom, collection, skin, track=None, rehearse=False):
+    from performance import eye_line, inspiration
+
     root = next(o for o in collection.objects if not o.parent)
     root.location = (0, 0, 0)
     head = find(root.children, "A ·")
@@ -648,6 +650,16 @@ def actor(mom, collection, skin, track=None, rehearse=False):
             0.014 * lean + 0.009 * tilt + (0.033 if mom else -0.024) * settle,
             0.024 * tilt + 0.041 * lean,
         )
+        if mom:
+            pride, _, chin = inspiration(t)
+            # Straighten through the chest as the idea takes shape. Keep the
+            # boots on their existing walk cycle and the hands in the pockets.
+            shift.z += 0.006 * pride + 0.003 * chin
+            angles = (
+                angles[0] - 0.020 * pride - 0.011 * chin,
+                angles[1] - 0.015 * pride,
+                angles[2] - 0.037 * chin,
+            )
         kpose(torso, f, pivot + shift, angles)
         step(f, t, skeleton, shift, u, walk)
         turn = Euler(angles).to_matrix()
@@ -659,8 +671,6 @@ def actor(mom, collection, skin, track=None, rehearse=False):
             face(f, t, blink, talk, smile, brow, x, z)
 
         pitch, bank, yaw = act.expression(f, t, None, react, mom, shift, tilt, lean)
-        from performance import eye_line
-
         pitch, yaw = eye_line(t, mom, pitch, yaw)
         nod = 0.012 * sin(phase * 2 - 0.72) * walk + 0.032 * sin(
             (t - 25) * 7

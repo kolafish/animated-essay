@@ -106,12 +106,24 @@ def verify_face(asset, mom=True):
         assert face_rig.mouth_index(0, smile=-0.5) == 2
     rig = face_rig.Face(head)
     shell = rig.shell
-    detail, count = ("浅雀斑", 17) if mom else ("额头两颗小痘", 2)
+    detail, count = ("浅雀斑", 17) if mom else ("眉梢上方浅印", 1)
     assert shell[detail] == count
-    assert any(
-        n.type == "MIX_RGB" and n.label == detail and n.outputs[0].is_linked
+    pigment = next(
+        n
         for n in shell.active_material.node_tree.nodes
+        if n.type == "MIX_RGB" and n.label == detail
     )
+    assert pigment.outputs[0].is_linked
+    if not mom:
+        # A single soft spot in the open space above his right brow.
+        mask = pigment.inputs[0].links[0].from_node
+        falloff = mask.inputs[1].links[0].from_node
+        assert (
+            falloff.type == "MAP_RANGE" and 0 < falloff.inputs[3].default_value < 0.30
+        )
+        dist = falloff.inputs[0].links[0].from_node
+        x, _, z = dist.inputs[1].default_value
+        assert -70 < x < -45 and 72 < z < 92
     assert shell.data.shape_keys is None and shell.data.uv_layers.get("嘴型图集")
     assert shell["口型"] == int(mom) and shell.data.color_attributes.get("色彩")
     parts = [o for o in head.children if "组件" in o]

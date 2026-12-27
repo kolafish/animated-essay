@@ -31,6 +31,16 @@ def contact(t):
     )
 
 
+def inspiration(t):
+    """She pictures the new project, then checks what he thinks of it."""
+    # A trace of pride survives the smiling blink. On the tiny pause before
+    # 视频版 the eyes lead the lift of the chin; they also return first.
+    pride = between(t, 35.66, 36.92, 38.98, 39.33)
+    look = between(t, 36.68, 37.06, 37.87, 38.29)
+    chin = between(t, 36.80, 37.37, 38.02, 38.66)
+    return pride, look, chin
+
+
 def eye_line(t, mom, pitch, yaw):
     """Aim the heads toward each other, leaving the final turn to the eyes.
 
@@ -40,10 +50,13 @@ def eye_line(t, mom, pitch, yaw):
     weight = contact(t)
     elevation = radians(15.0 if mom else -14.5)
     turn_to = radians(61.5 if mom else -59.0)
-    return (
-        pitch + (elevation - pitch) * weight * 0.68,
-        yaw + (turn_to - yaw) * weight * 0.91,
-    )
+    pitch += (elevation - pitch) * weight * 0.68
+    yaw += (turn_to - yaw) * weight * 0.91
+    if mom:
+        pride, _, chin = inspiration(t)
+        pitch -= radians(2.8 * pride + 12.6 * chin)
+        yaw -= radians(19.0 * chin)
+    return pitch, yaw
 
 
 def mother(t):
@@ -111,6 +124,9 @@ def mother(t):
     x -= 0.17 * beat(6.28, 6.69, 8.34, 8.89)
     x -= 0.22 * beat(32.97, 33.3, 34.4, 34.93)
     smile += 0.13 - 0.16 * startle
+    pride, look, _ = inspiration(t)
+    brow += 0.30 * pride + 0.39 * look + 0.24 * beat(38.25, 38.61, 38.86, 39.33)
+    smile += 0.16 * beat(35.66, 36.01, 36.65, 37.24)
     return yaw, pitch, smile, brow, max(-1, min(1, x)), max(-1, min(1, z)), BLINKS
 
 
@@ -148,6 +164,9 @@ def details(t):
     )
     eyes = eyes * 0.64 - 0.06 + 0.16 * caught + 0.11 * protest
     knit -= 0.48 * shock + 0.52 * aside
+    pride, look, _ = inspiration(t)
+    eyes += 0.40 * pride + 0.25 * look
+    single -= 0.25 * pride + 0.16 * beat(38.18, 38.62, 38.89, 39.33)
     return press, eyes, knit, single
 
 
@@ -169,9 +188,10 @@ def articulation(mom, t, voice):
         # 又、我（手机）、有、做、活
         lip = marks((9.21, 10.12, 33.88, 36.54, 38.21), 0.08)
     else:
-        # 马、么、Mem、冒、马、不（能不能）、不、么、半
+        # 马、么、Mem 的两个 m、App 收唇、冒、马、不（能不能）、不、么、半
         close = marks(
-            (1.25, 2.82, 20.58, 22.58, 23.51, 25.35, 27.50, 28.25, 28.67), 0.055
+            (1.25, 2.82, 20.42, 20.83, 21.17, 22.58, 23.51, 25.35, 27.50, 28.25, 28.67),
+            0.055,
         )
         # 卷、说、录、又（今天）、出、卷、途
         lip = marks((1.54, 15.04, 17.46, 22.21, 22.88, 23.79, 29.13), 0.08)

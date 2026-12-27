@@ -1,8 +1,7 @@
-"""The approved phrasing for the boy's original recording, at 48 kHz.
+"""Pitch and phrasing edits for the original 48 kHz readings.
 
-All edit points use sample offsets into "你能不能坚持一下啊？不要这么半途而废。".
-The small tables describe this take only. Keep the same edit anchors for
-the animation, even if the audio decoder changes slightly across machines.
+The boy's edit points use sample offsets into “你能不能坚持一下啊？不要这么半途而废。”
+The mother's curves are timed from the start of her final aligned line.
 """
 
 from itertools import pairwise
@@ -66,6 +65,20 @@ VOWELS = {
     233904: (1.045, ((4.87, -1.15), (4.95, -1.4), (5.02, -2.15))),
 }
 
+# Original pitch (Hz) and gentle rises (semitones) on “生活”, “剧” and “了”.
+# Keep the breath and unvoiced parts of “小剧场” intact.
+MOM_PITCH = (
+    (2.015, 262), (2.065, 264), (2.105, 280), (2.15, 254), (2.175, 241),
+    (2.21, 243), (2.25, 251), (2.28, 230), (2.474, 235), (2.5, 271),
+    (2.525, 295), (2.56, 275), (2.831, 165), (2.877, 174), (2.897, 168),
+    (2.925, 162), (2.960, 154), (2.982, 149),
+)
+MOM_RISE = (
+    (2.018, 2.285, ((2.02, 0), (2.115, 0.85), (2.185, 0.4), (2.25, 1.05), (2.285, 0.7))),
+    (2.473, 2.558, ((2.475, 0.65), (2.51, 1.4), (2.55, 1.0))),
+    (2.832, 2.991, ((2.835, 0.5), (2.878, 1.3), (2.91, 1.85), (2.938, 2.65), (2.979, 3.55))),
+)
+
 # fmt: on
 
 
@@ -74,16 +87,16 @@ def envelope(count, points, scale=1, boost=0):
     return 10.0 ** (db[:, None] / 20)
 
 
-def _period(k):
-    return SR / np.interp(k / SR, *zip(*PITCH))
+def _period(k, guide):
+    return SR / np.interp(k / SR, *zip(*guide))
 
 
-def _marks(mono, start, stop):
+def _marks(mono, start, stop, guide):
     """Match each successive pulse by normalized waveform correlation."""
     marks = [start]
     while marks[-1] < stop:
         k = marks[-1]
-        step = _period(k + _period(k) * 0.5)
+        step = _period(k + _period(k, guide) * 0.5, guide)
         radius, window = int(step * 0.14), round(step * 0.82)
         search = k + round(step) - radius
         ref = mono[k - window : k + window]
@@ -98,10 +111,10 @@ def _marks(mono, start, stop):
     return np.asarray(marks)
 
 
-def _vowel(take, mono, start, stop, size, tempo, contour):
+def _vowel(take, mono, start, stop, size, tempo, contour, guide=PITCH):
     """Overlap tapered pulses. Pitch follows the contour independently of duration."""
-    marks = _marks(mono, start, stop)
-    out = np.zeros((size, 2))
+    marks = _marks(mono, start, stop, guide)
+    out = np.zeros((size, take.shape[1]))
     weight = np.zeros(size)
     times, pitch = np.array(contour).T
     pitch *= 0.89
@@ -112,7 +125,7 @@ def _vowel(take, mono, start, stop, size, tempo, contour):
         target = start + k * tempo
         i = np.argmin(abs(marks - target))
         pos = marks[i]
-        width = round(_period(pos) * 1.38)
+        width = round(_period(pos, guide) * 1.38)
         left, right = max(0, k - width), min(size, k + width + 1)
         if right > left:
             taper = np.hanning(2 * width + 1)[left - k + width : right - k + width]
@@ -125,13 +138,33 @@ def _vowel(take, mono, start, stop, size, tempo, contour):
     out /= np.maximum(weight[:, None], 1e-10)
 
     # Return to the original release over one and a half periods.
-    n = round(int(_period(stop)) * 1.5)
+    n = round(int(_period(stop, guide)) * 1.5)
     fade = np.linspace(0, 1, n)[:, None]
     out[-n:] = out[-n:] * (1 - fade) + take[stop - n : stop] * fade
-    n = int(_period(start))
+    n = int(_period(start, guide))
     fade = np.linspace(0, 1, n)[:, None]
     out[:n] = out[:n] * fade + take[start : start + n] * (1 - fade)
     return out
+
+
+def last_line(mono):
+    """Lift the end of the admission without moving a single word boundary."""
+    out = mono.copy()
+    for a, b, bend in MOM_RISE:
+        i, j = round(a * SR), round(b * SR)
+        vowel = _vowel(mono[:, None], mono, i, j, j - i, 1, bend, MOM_PITCH)[:, 0]
+        out[i:j] = vowel * np.linalg.norm(mono[i:j]) / max(np.linalg.norm(vowel), 1e-9)
+    levels = (
+        (1.95, 0),
+        (2.075, 0.3),
+        (2.21, 0.4),
+        (2.47, 0.6),
+        (2.68, 0.25),
+        (2.83, 0.45),
+        (2.93, 1.3),
+        (3.03, 0.6),
+    )
+    return out * envelope(len(out), levels)[:, 0]
 
 
 def reply(original):

@@ -1,7 +1,5 @@
 """Facial pigment in local millimetres, in the shader so it moves with the head."""
 
-import numpy as np
-
 from face_rig import Face
 from face_rig.clay import rgb
 
@@ -96,22 +94,5 @@ def apply(heads):
         (59, -4.5, 1.1, 0.26),
     ]
     dots(a, freckles, "8D472C", "浅雀斑")
-    bumps = [(-26.0, 80.0, 3.20, 0.53), (4.5, 87.0, 2.40, 0.41)]
-    dots(b, bumps, "C94F46", "额头两颗小痘")
-    me = b.data
-    p = np.empty((len(me.vertices), 3), "f")
-    me.vertices.foreach_get("co", p.ravel())
-    c = np.empty((len(p), 4), "f")
-    me.color_attributes["色彩"].data.foreach_get("color", c.ravel())
-    x, y, z = p.T * 1000
-    for u, v, r, alpha in bumps:
-        rr = ((x - u) ** 2 + (z - v) ** 2) / r**2
-        p[:, 1] -= 0.00096 * np.exp(-rr * 0.91) * (y < -80)
-        c += (
-            0.20
-            * (np.exp(-rr * 0.30) * (y < -80))[:, None]
-            * (np.array(rgb("DF6A58")) - c)
-        )
-    me.vertices.foreach_set("co", p.ravel())
-    me.color_attributes["色彩"].data.foreach_set("color", c.ravel())
-    me.update()
+    # A flat, subdued mark in the gap between his right brow and fringe.
+    dots(b, [(-60.0, 80.0, 2.15, 0.225)], "A75C46", "眉梢上方浅印")

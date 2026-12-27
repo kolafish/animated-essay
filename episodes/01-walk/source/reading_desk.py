@@ -25,7 +25,7 @@ VOICES = {
     },
     "boy": {"zh-CN-YunxiaNeural": "云夏"},
 }
-# Yunxia readings 01b, 04a, 05a, 06c, 07b, 08c, 09c and 10d.
+# Take 07 keeps the original 07b through Lifemem and adds Yunxia’s “App”.
 # The line buttons play the original takes. Time labels follow the final mix.
 READINGS = {
     "zh-CN-YunxiaNeural": {
@@ -33,7 +33,7 @@ READINGS = {
         4: (-16, "你看啊。"),
         5: (-7, "一开始，是那个写小说的网站，"),
         6: (-10, "然后是写回忆录的小程序；"),
-        7: (-4, "然后又是，Lifemem。"),
+        7: (0, "然后又是，Lifemem，app。"),
         8: (3, "今天，又，冒出来一个海马捲捲。"),
         9: (-15, "你能不能……坚持一下啊？"),
         10: (-23, "不要这么，半途而废。"),

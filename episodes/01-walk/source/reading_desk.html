@@ -160,7 +160,7 @@ footer{font-size:12px;color:var(--faint);margin-top:15px;line-height:1.7}
 </style>
 <main>
 <header><div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.3"><path d="M2 11v3M7 7v10M12 3v18M17 8v8M22 11v3"/></svg>生活小剧场</div>
-<button id="full"><svg viewBox="0 0 20 20"><path d="M4 2L18 10 4 18Z"/></svg><span id="full-label">听整集 · 37.458 秒</span></button></header>
+<button id="full"><svg viewBox="0 0 20 20"><path d="M4 2L18 10 4 18Z"/></svg><span id="full-label">听整集 · 38.375 秒</span></button></header>
 <div class="title"><div>第一集　/　冬天的奥森</div><h1>又是被小孩哥数落的一天</h1></div>
 <div class="layout">
 <section>
@@ -212,19 +212,19 @@ const transcript=[
   [10.186, "boy", "你看啊，"],
   [11.079, "boy", "一开始是那个写小说的网站，"],
   [13.433, "boy", "然后是写回忆录的小程序，"],
-  [15.949, "boy", "然后又是 Life Mem，"],
+  [15.949, "boy", "然后又是 Life Mem App，"],
   [17.856, "boy", "今天又冒出来一个海马卷卷。"],
   [20.671, "boy", "你能不能坚持一下啊？"],
   [22.596, "boy", "不要这么半途而废。"],
   [26.372, "mom", "其实……"],
   [27.509, "mom", "还有一个更新的呢。"],
-  [29.573, "mom", "我开始做一个视频版的生活小剧场了。"]
+  [29.573, "mom", "我开始做一个视频版的生活小剧场了！"]
 ];
 const $=id=>document.getElementById(id);
 const config=location.protocol==='file:' ? null : JSON.parse($('editor').textContent || 'null');
 const lines=config?.lines ?? transcript.map(([start,role,text],i)=>({index:i+1,start,role,text}));
 const names={mom:'妈妈',boy:'小孩哥'};
-const seconds=config?.seconds ?? 37.458;
+const seconds=config?.seconds ?? 38.375;
 const player=$('player');
 const tracks=new Map();
 let current=null, version=0, blob='';

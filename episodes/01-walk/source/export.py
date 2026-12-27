@@ -110,7 +110,7 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
     # Use the already-captioned picture for changing only the soundtrack.
     copy = not clip and target != cut and cut.is_file() and not rebuild
     if copy:
-        # A v1 movie with the same name runs for 45 s; never mux v2 audio into it.
+        # A prior cut can share this filename. Check its duration before reuse.
         count = subprocess.check_output(
             [
                 "ffprobe",

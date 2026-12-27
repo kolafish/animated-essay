@@ -6,13 +6,13 @@
 
 [第一集 · 又是被小孩哥数落的一天](episodes/01-walk/README.md)　冬天的奥森，小孩哥掰着手指数妈妈最近做的项目。数到第四个，他问“你能不能坚持一下啊？”妈妈犹豫了好一会儿才开口，“其实……”
 
-第一集定稿 **v2**　约 37.46 秒，1920 × 1080，24 fps，普通话双人对白，中文字幕。
+**第一集定稿 v3**　38.375 秒，1920 × 1080，24 fps，普通话双人对白，中文字幕。
 
 [成片封面](episodes/01-walk/video/aosen-cover.jpg) · [分镜与对白](episodes/01-walk/README.md#分镜与对白) · [数到第五个项目](episodes/01-walk/video/counting.jpg) · [鸟和草籽](episodes/01-walk/video/birds-comparison.jpg) · [母子表情](episodes/01-walk/video/expressions.jpg) · [拇指展开](episodes/01-walk/video/palm-comparison.jpg) · [乌鸦特写](episodes/01-walk/video/crow-comparison.jpg) · [中文字幕](episodes/01-walk/video/walk.srt)
 
 ## 生成这支视频
 
-下载 [第一集 v2 源码包](https://github.com/kolafish/animated-essay/archive/refs/tags/episode-01-walk-v2.zip) 并解压。在 macOS 或 Linux 准备好 [uv](https://docs.astral.sh/uv/) 和带有 `ffprobe`、`libx264` 的 FFmpeg。在仓库根目录运行以下命令。
+下载 [第一集 v3 源码包](https://github.com/kolafish/animated-essay/archive/refs/tags/episode-01-walk-v3.zip) 并解压。在 macOS 或 Linux 准备好 [uv](https://docs.astral.sh/uv/) 和带有 `ffprobe`、`libx264` 的 FFmpeg。在仓库根目录运行以下命令。
 
 ```sh
 sh episodes/01-walk/rebuild.sh
@@ -22,7 +22,7 @@ sh episodes/01-walk/rebuild.sh
 
 要看三维表演，在干净副本中运行 `sh episodes/01-walk/rebuild.sh clip 380 432`，看妈妈说“还有一个更新的呢”时的神态和手势。换成 `clip 508 540` 看孩子的片尾反应。这里填的是 Blender 的 **12 fps 动作帧号**，输出视频按对白节奏映射到 24 fps。完整重渲用 `sh episodes/01-walk/rebuild.sh full`。详见[试片与完整重建](episodes/01-walk/README.md#从源码重建)。
 
-打开 Blender 工程时，在「02 · 合成与声音」按源帧编辑，在「03 · 定稿」看按最终节奏合成的 899 帧。日常制作使用 `main`，复现第一集定稿使用标签 `episode-01-walk-v2`。
+打开 Blender 工程时，在「02 · 合成与声音」按源帧编辑，在「03 · 定稿」按成片节奏复看。全片 921 帧，片名落稳后多留 22 帧，远处传来一声鸟鸣。日常制作使用 `main`，复现第一集定稿使用标签 `episode-01-walk-v3`。
 
 ## 做下一集
 
@@ -58,7 +58,7 @@ Skill 帮助 Codex 从原文排分镜和字幕，调出母子与奥森试位，�
 
 [冬装模型与预览生成方法](assets/portraits/README.md) · [Blender 人物工程](assets/portraits/winter-pair.blend) · [全身合照](assets/portraits/renders/pair.png)
 
-妈妈的深栗色长发斜分，耳前清爽，鼻梁和两颊有浅雀斑。小孩哥松着肩膀，眉毛一高一低，刘海下露出两颗小痘。冬装母子和妈妈的五套穿搭内置[系列面部系统](assets/portraits/README.md#为新一集编排表情)。新集沿用黏土脸壳、眼球、眉毛、眼皮和八种口型，按当集台词编排[视线、眨眼与对白](episodes/01-walk/README.md#人物表演)。
+妈妈的深栗色长发斜分，耳前清爽，鼻梁和两颊有浅雀斑。小孩哥松着肩膀，眉毛一高一低，右眉梢上方有一颗浅印。冬装母子和妈妈的五套穿搭内置[系列面部系统](assets/portraits/README.md#为新一集编排表情)。新集沿用黏土脸壳、眼球、眉毛、眼皮和八种口型，按当集台词编排[视线、眨眼与对白](episodes/01-walk/README.md#人物表演)。
 
 [![妈妈的五套穿搭](assets/portraits/renders/wardrobe.png)](assets/portraits/wardrobe.md)
 
@@ -68,7 +68,7 @@ Skill 帮助 Codex 从原文排分镜和字幕，调出母子与奥森试位，�
 
 | 妈妈 · 正脸 | 小孩哥 · 正脸 |
 |:---:|:---:|
-| [<img src="assets/characters/mother-front.png" alt="妈妈的斜分长发、浅雀斑和金环" width="280">](assets/characters/mother-front.png) | [<img src="assets/characters/son-front.png" alt="小孩哥的短眉、翘发和额头两颗小痘" width="280">](assets/characters/son-front.png) |
+| [<img src="assets/characters/mother-front.png" alt="妈妈的斜分长发、浅雀斑和金环" width="280">](assets/characters/mother-front.png) | [<img src="assets/characters/son-front.png" alt="小孩哥的短眉、翘发和眉梢上方的浅印" width="280">](assets/characters/son-front.png) |
 
 正脸和全身图均由三维母版渲染，点击图片可查看透明背景 PNG。另见[妈妈的灰卫衣造型](assets/characters/mother.png)。小孩哥的[二维概念图](assets/characters/son.png)和[羽绒服原始贴图](assets/characters/son-outfits/01-navy-parka.png)单独保留。
 

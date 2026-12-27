@@ -1,7 +1,7 @@
 """Map the original 45-second performance to the approved 24 fps cut.
 
-The last frame is held to its end. The continuous clock runs to 37.441 s,
-while the delivered video and its audio occupy exactly 899 frames.
+The motion runs to 37.441 s. Hold the last exposure for 22 more frames
+without stretching the dialogue, title entrance or fifth-finger gag.
 """
 
 from bisect import bisect_right
@@ -57,7 +57,9 @@ def _anchors():
 
 
 _SOURCE, _OUTPUT = zip(*_anchors())
-OUTPUT_FRAMES = round(_OUTPUT[-1] * OUTPUT_FPS)
+MOTION_FRAMES = round(_OUTPUT[-1] * OUTPUT_FPS)
+TITLE_HOLD = 22
+OUTPUT_FRAMES = MOTION_FRAMES + TITLE_HOLD
 OUTPUT_SECONDS = OUTPUT_FRAMES / OUTPUT_FPS
 
 
@@ -85,4 +87,5 @@ def source_tick(i):
     """Zero-based original 24 fps exposure at the centre of output frame i."""
     if not 0 <= i < OUTPUT_FRAMES:
         raise IndexError(i)
+    i = min(i, MOTION_FRAMES - 1)
     return int(to_source((i + 0.5) / OUTPUT_FPS) * OUTPUT_FPS)
