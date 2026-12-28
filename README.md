@@ -6,13 +6,15 @@
 
 [第一集 · 又是被小孩哥数落的一天](episodes/01-walk/README.md)　冬天的奥森，小孩哥掰着手指数妈妈最近做的项目。数到第四个，他问“你能不能坚持一下啊？”妈妈犹豫了好一会儿才开口，“其实……”
 
-**第一集定稿 v3**　38.375 秒，1920 × 1080，24 fps，普通话双人对白，中文字幕。
+**第一集定稿 v4**　38.375 秒，1920 × 1080，24 fps，辽宁晓北和小孩哥 B 童声，中文字幕。
+
+[听开场](episodes/01-walk/audio/lines/01.wav) · [听“然后又是 Life Mem”](episodes/01-walk/audio/lines/07.wav) · [听“不要这么半途而废”](episodes/01-walk/audio/lines/10.wav) · [听妈妈说起新点子](episodes/01-walk/audio/lines/13.wav)
 
 [成片封面](episodes/01-walk/video/aosen-cover.jpg) · [分镜与对白](episodes/01-walk/README.md#分镜与对白) · [数到第五个项目](episodes/01-walk/video/counting.jpg) · [鸟和草籽](episodes/01-walk/video/birds-comparison.jpg) · [母子表情](episodes/01-walk/video/expressions.jpg) · [拇指展开](episodes/01-walk/video/palm-comparison.jpg) · [乌鸦特写](episodes/01-walk/video/crow-comparison.jpg) · [中文字幕](episodes/01-walk/video/walk.srt)
 
 ## 生成这支视频
 
-下载 [第一集 v3 源码包](https://github.com/kolafish/animated-essay/archive/refs/tags/episode-01-walk-v3.zip) 并解压。在 macOS 或 Linux 准备好 [uv](https://docs.astral.sh/uv/) 和带有 `ffprobe`、`libx264` 的 FFmpeg。在仓库根目录运行以下命令。
+下载 [第一集 v4 源码包](https://github.com/kolafish/animated-essay/archive/refs/tags/episode-01-walk-v4.zip) 并解压。在 macOS 或 Linux 准备好 [uv](https://docs.astral.sh/uv/) 和带有 `ffprobe`、`libx264` 的 FFmpeg。在仓库根目录运行以下命令。
 
 ```sh
 sh episodes/01-walk/rebuild.sh
@@ -22,7 +24,7 @@ sh episodes/01-walk/rebuild.sh
 
 要看三维表演，在干净副本中运行 `sh episodes/01-walk/rebuild.sh clip 380 432`，看妈妈说“还有一个更新的呢”时的神态和手势。换成 `clip 508 540` 看孩子的片尾反应。这里填的是 Blender 的 **12 fps 动作帧号**，输出视频按对白节奏映射到 24 fps。完整重渲用 `sh episodes/01-walk/rebuild.sh full`。详见[试片与完整重建](episodes/01-walk/README.md#从源码重建)。
 
-打开 Blender 工程时，在「02 · 合成与声音」按源帧编辑，在「03 · 定稿」按成片节奏复看。全片 921 帧，片名落稳后多留 22 帧，远处传来一声鸟鸣。日常制作使用 `main`，复现第一集定稿使用标签 `episode-01-walk-v3`。
+打开 Blender 工程时，在「02 · 合成与声音」按源帧编辑，在「03 · 定稿」按成片节奏复看。全片 921 帧，片名落稳后多留 22 帧，远处传来一声鸟鸣。日常制作使用 `main`，复现第一集定稿使用标签 `episode-01-walk-v4`。
 
 ## 做下一集
 

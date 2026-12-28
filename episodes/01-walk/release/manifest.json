@@ -47,7 +47,7 @@
     "layers/line-04.png": "22d3d75389be1321e9ed9de101f873df7902e1831a6137355efe9e0eab5fe28d",
     "layers/line-05.png": "a4abf65e9af077d774ebd810c1fa2c8c1f2fb0f82b8784783ec212b049df071f",
     "layers/line-06.png": "f52f10b0713b3395bc3a4073872595461af9353c4b55c02d07ef4021192364e3",
-    "layers/line-07.png": "b0102bc22c37a49f1c338890e41009632fffba06f76d12601f1d33a11ddf8b12",
+    "layers/line-07.png": "349c014192ccca3ac814f2291a7c38bdb4c3203a03d554eda663fd3ebf969183",
     "layers/line-08.png": "8981df9cf6436c76ec94395b48e553ca2abfbf84d765fa9abc808fe27dc1dffd",
     "layers/line-09.png": "8fcddf7873504478abfb0f5ecc1e0f6d2b5a194cb9c40a6eb10ec712c2e8d51d",
     "layers/line-10.png": "51e5c2d04fe8003fe80bbda88eeba6e39a93dc35a26521528bdf5d1d2a39d8a6",
@@ -75,7 +75,7 @@
     "layers/phone-070.png": "d0356b09a3a971c5d0e1e0c1ea328e25154825ea2c3caa0d58f2ca5f53b34ec0",
     "layers/phone-071.png": "a1daa1d66f882c4d21755c5f17b665ab2ecc115d14769bcb49c3021039cea746",
     "layers/phone-072.png": "0e9a0f03dfc9178c339eac7f89480c52bdb3d94f795498edb2b7b31150c0bd9e",
-    "layers/strips.json": "f76ee09fc51422888789b7bd8fbb13c5d0b995f23f03b36a0265b8e07c4f216b",
+    "layers/strips.json": "80c84ad413a09f8a0c44e5c1f53b4db1d0cced8d009d730d3bd9838492dac37b",
     "layers/title-524.png": "b4c1a8afad345a38f7c6d87446622fce611eb0d135bbe73ac44d43bb10877039",
     "layers/title-525.png": "5ecdd1b901d2a04f9381d3329b9658fa8fdd637a8cf4da2150992f5a0afeadb1",
     "layers/title-526.png": "605c578b805fb871d3a4471da20cf8674d93ad63d7def59209e7f62fd043563a",
@@ -84,5 +84,5 @@
     "layers/title-529.png": "c808579ceb218818520a7ab893152e7ef8f694b0c22953397accd8ee8f9eae05",
     "plates/aosen.mp4": "affdfa3feb26be963e29bfeb4b6169cc33eb60a5a5a4222c896bb3062fd5bfcd"
   },
-  "version": "v3"
+  "version": "v4"
 }

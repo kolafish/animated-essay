@@ -184,7 +184,7 @@ def final_cut(master):
         f"03 · 定稿　{OUTPUT_SECONDS:.3f} 秒，{OUTPUT_FRAMES} 帧，{OUTPUT_FPS} fps。\n"
         "轨道 1 为无字底片，2 为插图，3 为字幕。4 至 6 为三种混音，默认只启用双人对白。\n"
         "01 和 02 保留 12 fps 动作帧号及源时钟。修改三维动作后，用仓库脚本重新渲染并导出。\n"
-        "以试听版的 1.12 倍为基础，妈妈再快 6%，小孩哥再快 10%。最后两句数落保留逐字重音和连读。\n"
+        "辽宁晓北和小孩哥 B 的逐句配音已包含最终语速。右侧写 Life Mem App，口播和底部字幕只到 Life Mem。\n"
         f"片名定格延长 {TITLE_HOLD} 帧，远处一声鸟鸣渐弱。\n\n"
     )
     for a, b, who, text in CUES:
@@ -299,8 +299,8 @@ def verify_faces(scene):
         for f in SUBFRAMES:
             assert abs(sum(c.evaluate(f + 0.5) for c in curves) - 1.0) < 1e-5
         if not mom:
-            # The /æ/ in App opens after the two m's in Mem, then the lips
-            # close on /p/ before 今天. Poses are indexed from zero.
+            # Keep the approved mouth poses as the shot settles before 今天.
+            # The spoken name ends at Mem. Do not re-time the locked picture.
             assert any(v >= 3 for v in poses[251:254]) and poses[254] < 3
             for f in range(508, FRAMES + 1):
                 assert poses[f - 1] == 2
@@ -321,7 +321,7 @@ def main():
     p.add_argument("--dubbed", action="store_true")
     p.add_argument("--update-audio", action="store_true")
     p.add_argument(
-        "--final", action="store_true", help="从新底片和分角色变速混音更新定稿场景"
+        "--final", action="store_true", help="从底片和已对齐的混音更新定稿场景"
     )
     p.add_argument("--check", type=int, nargs="+")
     args = p.parse_args()
@@ -335,6 +335,22 @@ def main():
     if args.final:
         if not args.aosen:
             p.error("--final requires --aosen")
+        # Refresh label text in an existing edit without regenerating its poses.
+        rows = json.loads((LABELS / "strips.json").read_text(encoding="utf8"))
+        labels = {r["file"]: r["name"] for r in rows if r["channel"] == 3}
+        for strip in bpy.data.scenes[EDIT].sequence_editor.strips:
+            if strip.type == "IMAGE" and strip.channel == 3:
+                filename = strip.elements[0].filename
+                if filename in labels:
+                    strip.name = labels[filename]
+        note = bpy.data.texts.get(NOTE)
+        if note:
+            for a, b, who, text in CUES:
+                person = "妈妈" if who == "mom" else "小孩哥"
+                prefix = f"{a:05.2f} – {b:05.2f}   {person}    "
+                for line in note.lines:
+                    if line.body.startswith(prefix):
+                        line.body = prefix + text
         final_cut(master)
     if fresh or args.dubbed or args.update_audio or args.final:
         bpy.ops.wm.open_mainfile(filepath=str(master))

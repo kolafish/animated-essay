@@ -1,191 +1,187 @@
-"""Pitch and phrasing edits for the original 48 kHz readings.
+"""小孩哥 B 的本地试音工具。定稿重建直接用逐句成品，不运行本脚本。
 
-The boy's edit points use sample offsets into “你能不能坚持一下啊？不要这么半途而废。”
-The mother's curves are timed from the start of her final aligned line.
+从第一集目录运行，输入为已对齐、未调童声的 48 kHz 双声道 B 干声。
+    python source/voice_edit.py INPUT.wav
+    python source/voice_edit.py TUNED.wav --deess-only --name deessed.wav
+
+验证环境依赖 numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0
+pyloudnorm==0.2.0 praat-parselmouth==0.4.7。
+新对白先按秒改 DURATION、SPANS、DEESS 和声像 PAN。输出只在 cache/ 新建。
+旧试音的 Praat 无声段合成未固定种子。重新调制可复现参数和时序，
+逐样本复核 v4 的压齿结果须从当时已调童声的 24 位干声开始。
 """
 
-from itertools import pairwise
+import argparse
+from io import BytesIO
+from pathlib import Path
 
 import numpy as np
-from timing import REPLY
-from timing import SAMPLE_RATE as SR
+import parselmouth as pm
+import pyloudnorm as pyln
+import soundfile as sf
+from parselmouth.praat import call
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
+from scipy.signal import correlate, istft, sosfilt, stft
 
-# Seconds on the original 45 s clock and gain corrections in dB.
-# fmt: off
-EMPHASIS = (
-    (0, 0), (1.5, 0), (2.25, 0.25), (2.75, -0.8), (3.1, -2),
-    (11.5, 0), (12.09, 0), (12.71, -1.4), (13.07, -1.75), (13.41, -1.3),
-    (13.88, -0.8), (14.36, -1.45), (14.74, 0.35), (15.34, 0.34), (15.84, -1.8),
-    (16.37, -2.3), (16.86, -1.85), (17.34, 0.55), (17.84, 0.15), (18.43, -0.15),
-    (18.82, -1.35), (19.15, -2.1), (19.58, -1.7), (19.96, 0.7), (20.43, 0),
-    (21.12, -0.85), (21.48, -0.7), (21.98, -0.55), (22.2, 0.35), (22.5, 0),
-    (22.93, -1.4), (23.25, -1.1), (23.75, 0.05), (24.38, -1.6),
+SR = 48000
+DURATION = 38.375
+PAN = 0.085
+GAINS = np.sqrt([1 - PAN, 1 + PAN])
+SPANS = (  # 第 1、4–10 句的处理窗口，含气口，按成片秒数计。
+    (0.8, 2.45),
+    (10.10, 11.015),
+    (11.015, 13.308),
+    (13.308, 15.78),
+    (15.78, 17.751),
+    (17.751, 20.35),
+    (20.48, 22.414),
+    (22.414, 24.42),
 )
-
-# Approximate fundamental frequency in Hz, used to find nearby vowel cycles.
-PITCH = (
-    (0.2, 225), (0.29, 224), (0.38, 201), (0.49, 219), (0.54, 248),
-    (0.613, 296), (0.68, 354), (0.73, 356), (0.77, 330), (0.81, 285),
-    (0.87, 244), (0.93, 242), (0.99, 283), (1.04, 277), (1.375, 356),
-    (1.41, 370), (1.5, 430), (1.565, 444), (1.64, 310), (1.75, 282),
-    (1.8, 258), (1.865, 230), (1.915, 234), (2.04, 274), (2.08, 235),
-    (2.12, 211), (2.16, 189), (2.2, 167), (2.24, 155), (2.3, 147),
-    (2.38, 143), (2.82, 215), (2.9, 238), (2.96, 306), (3, 345),
-    (3.04, 372), (3.12, 403), (3.17, 402), (3.2, 393), (3.36, 298),
-    (3.4, 279), (3.44, 259), (3.48, 232), (3.52, 218), (3.56, 203),
-    (3.6, 183), (3.64, 167), (3.68, 149), (4.02, 320), (4.08, 294),
-    (4.16, 255), (4.2, 231), (4.24, 223), (4.4, 214), (4.44, 223),
-    (4.49, 236), (4.56, 225), (4.61, 220), (4.67, 236), (4.71, 250),
-    (4.87, 288), (4.92, 265), (4.96, 242), (5.01, 210),
-)
-
-# Gain envelope in dB, relative to the start of the two-line excerpt.
-ENVELOPE = (
-    (0, -1), (0.25, -1.1), (0.52, -1.2), (0.68, -3.8), (0.74, -3.4),
-    (0.89, -3.9), (1.03, -5.5), (1.305, -2.8), (1.52, -2.4), (1.61, -2.2),
-    (1.68, -1.8), (1.75, 1.2), (1.9, 0.5), (1.96, -2.6), (2.04, -2.5),
-    (2.15, -2.8), (2.28, -5), (2.405, -7), (2.8, 0), (2.93, -0.5),
-    (3.02, -5.0), (3.12, -6.5), (3.2, -6.4), (3.27, -3.8), (3.4, -3.3),
-    (3.52, -2.6), (3.65, -4.4), (3.96, -0.2), (4.09, -0.8), (4.21, -0.5),
-    (4.39, 1), (4.48, 0.3), (4.66, -0.7), (4.8, -0.6), (4.9, -2.7),
-    (5.1, -5),
-)
-
-# Local tempo and pitch bends (seconds, semitones). Gaps mark edited pauses.
-VOWELS = {
-    10608: (1.32, ((0.22, 0), (0.37, 0.1), (0.49, -0.5), (0.61, -2.6))),
-    31200: (1.22, ((0.65, -3.4), (0.725, -3.5), (0.785, -3), (0.874, -1), (0.97, -1.9), (1.025, -2.75))),
-    66240: (1.11, ((1.38, -2.35), (1.465, -3.65), (1.56, -4.25), (1.59, -4.25))),
-    83808: (1.06, ((1.746, -0.8), (1.85, -0.4), (1.934, -0.9))),
-    98208: (1.075, ((2.04, -1.35), (2.125, -0.7), (2.21, 0.0), (2.36, 0))),
-    135936: (1.28, ((2.83, 0.0), (2.91, -0.7), (3.05, -3.4), (3.14, -4.1), (3.22, -4.4))),
-    160896: (1.2, ((3.35, -1.7), (3.46, -1.1), (3.57, -0.15), (3.691, 0.0))),
-    193200: (1.045, ((4.025, -2), (4.13, -1.25), (4.24, -0.45))),
-    211440: (1.06, ((4.4, 0.15), (4.52, 0.16), (4.625, -0.6), (4.7, -1.3))),
-    233904: (1.045, ((4.87, -1.15), (4.95, -1.4), (5.02, -2.15))),
-}
-
-# Original pitch (Hz) and gentle rises (semitones) on “生活”, “剧” and “了”.
-# Keep the breath and unvoiced parts of “小剧场” intact.
-MOM_PITCH = (
-    (2.015, 262), (2.065, 264), (2.105, 280), (2.15, 254), (2.175, 241),
-    (2.21, 243), (2.25, 251), (2.28, 230), (2.474, 235), (2.5, 271),
-    (2.525, 295), (2.56, 275), (2.831, 165), (2.877, 174), (2.897, 168),
-    (2.925, 162), (2.960, 154), (2.982, 149),
-)
-MOM_RISE = (
-    (2.018, 2.285, ((2.02, 0), (2.115, 0.85), (2.185, 0.4), (2.25, 1.05), (2.285, 0.7))),
-    (2.473, 2.558, ((2.475, 0.65), (2.51, 1.4), (2.55, 1.0))),
-    (2.832, 2.991, ((2.835, 0.5), (2.878, 1.3), (2.91, 1.85), (2.938, 2.65), (2.979, 3.55))),
-)
-
-# fmt: on
+DEESS = (0.65, 24.6)
 
 
-def envelope(count, points, scale=1, boost=0):
-    db = np.interp(np.arange(count) / SR, *zip(*points)) * scale + boost
-    return 10.0 ** (db[:, None] / 20)
+def load(path):
+    data, rate = sf.read(path, always_2d=True)
+    if rate != SR or data.shape != (round(DURATION * SR), 2):
+        raise ValueError(f"需要 {DURATION} 秒、{SR} Hz 双声道干声")
+    if not np.isfinite(data).all() or np.max(abs(data)) < 1e-5:
+        raise ValueError("干声为空或有无效采样")
+    return data
 
 
-def _period(k, guide):
-    return SR / np.interp(k / SR, *zip(*guide))
-
-
-def _marks(mono, start, stop, guide):
-    """Match each successive pulse by normalized waveform correlation."""
-    marks = [start]
-    while marks[-1] < stop:
-        k = marks[-1]
-        step = _period(k + _period(k, guide) * 0.5, guide)
-        radius, window = int(step * 0.14), round(step * 0.82)
-        search = k + round(step) - radius
-        ref = mono[k - window : k + window]
-        scan = mono[search - window : search + window + 2 * radius]
-        energy = np.convolve(scan**2, np.ones(2 * window), mode="valid")
-        score = np.correlate(scan, ref) / np.sqrt(
-            np.maximum(1e-12, energy * (ref @ ref))
-        )
-        best = np.argmax(score - 0.012 * np.linspace(-1, 1, len(score)) ** 2)
-        marks.append(search + best if score[best] > 0.44 else k + round(step))
-    marks[-1] = stop
-    return np.asarray(marks)
-
-
-def _vowel(take, mono, start, stop, size, tempo, contour, guide=PITCH):
-    """Overlap tapered pulses. Pitch follows the contour independently of duration."""
-    marks = _marks(mono, start, stop, guide)
-    out = np.zeros((size, take.shape[1]))
-    weight = np.zeros(size)
-    times, pitch = np.array(contour).T
-    pitch *= 0.89
-    cursor = 0.0
-    # Allow for a window centred beyond the last sample.
-    while cursor < size + 512:
-        k = round(cursor)
-        target = start + k * tempo
-        i = np.argmin(abs(marks - target))
-        pos = marks[i]
-        width = round(_period(pos, guide) * 1.38)
-        left, right = max(0, k - width), min(size, k + width + 1)
-        if right > left:
-            taper = np.hanning(2 * width + 1)[left - k + width : right - k + width]
-            out[left:right] += take[pos + left - k : pos + right - k] * taper[:, None]
-            weight[left:right] += taper
-        low, high = max(0, i - 1), min(len(marks) - 1, i + 1)
-        period = (marks[high] - marks[low]) / (high - low)
-        semitones = np.interp(target / SR, times, pitch)
-        cursor += period * 2.0 ** (-semitones / 12)
-    out /= np.maximum(weight[:, None], 1e-10)
-
-    # Return to the original release over one and a half periods.
-    n = round(int(_period(stop, guide)) * 1.5)
-    fade = np.linspace(0, 1, n)[:, None]
-    out[-n:] = out[-n:] * (1 - fade) + take[stop - n : stop] * fade
-    n = int(_period(start, guide))
-    fade = np.linspace(0, 1, n)[:, None]
-    out[:n] = out[:n] * fade + take[start : start + n] * (1 - fade)
-    return out
-
-
-def last_line(mono):
-    """Lift the end of the admission without moving a single word boundary."""
-    out = mono.copy()
-    for a, b, bend in MOM_RISE:
-        i, j = round(a * SR), round(b * SR)
-        vowel = _vowel(mono[:, None], mono, i, j, j - i, 1, bend, MOM_PITCH)[:, 0]
-        out[i:j] = vowel * np.linalg.norm(mono[i:j]) / max(np.linalg.norm(vowel), 1e-9)
-    levels = (
-        (1.95, 0),
-        (2.075, 0.3),
-        (2.21, 0.4),
-        (2.47, 0.6),
-        (2.68, 0.25),
-        (2.83, 0.45),
-        (2.93, 1.3),
-        (3.03, 0.6),
+def low_shelf(x):
+    """230 Hz 低架均衡 −4 dB。"""
+    a = 10 ** (-4 / 40)
+    w = 2 * np.pi * 230 / SR
+    v = 2 * np.sqrt(a) * (np.sin(w) / 2 * np.sqrt(2))
+    u, q, r = np.cos(w), a + 1, a - 1
+    k = np.array(
+        [
+            a * (q - r * u + v),
+            2 * a * (r - q * u),
+            a * (q - r * u - v),
+            q + r * u + v,
+            -2 * (r + q * u),
+            q + r * u - v,
+        ]
     )
-    return out * envelope(len(out), levels)[:, 0]
+    return sosfilt([k / k[3]], x)
 
 
-def reply(original):
-    """Restore the approved pitch edits and shorten five pauses, without files."""
-    # Reproduce 16-bit intermediate rounding so the pulse search uses the
-    # same samples as the approved take. Estimate periods before gain rides.
-    dry = np.rint(original * 32767) / 32768
-    mono = dry.mean(axis=1)
-    take = dry * envelope(len(dry), ENVELOPE, scale=1.09, boost=2.28)
-    out = np.empty((REPLY[-1][1], 2))
-    for (start, dest), (stop, end) in pairwise(REPLY):
-        size = end - dest
-        if size == stop - start:
-            out[dest:end] = take[start:stop]
-        elif start in VOWELS:
-            out[dest:end] = _vowel(take, mono, start, stop, size, *VOWELS[start])
-        else:
-            half = size // 2
-            mid = dest + half
-            out[dest:mid] = take[start : start + half]
-            out[mid:end] = take[stop - half : stop]
-            out[mid - 120 : mid] *= np.linspace(1, 0, 120)[:, None]
-            out[mid : mid + 120] *= np.linspace(0, 1, 120)[:, None]
-    return np.rint(out * 32768) / 32768
+def envelope(x):
+    block = SR // 1000
+    frames = x[: len(x) // block * block].reshape(-1, block)
+    return np.sqrt(np.mean(frames**2, axis=1))
+
+
+def tune_line(x, meter):
+    pad = SR // 5
+    sound = pm.Sound(np.pad(x, pad), sampling_frequency=SR)
+    pitch = sound.to_pitch(0.005, pitch_floor=105, pitch_ceiling=540)
+    median = call(pitch, "Get quantile", 0, 0, 0.5, "Hertz")
+    if not np.isfinite(median):
+        raise ValueError("处理窗口缺少可测基频，请检查 SPANS")
+    target = 2 ** (3 / 12) * median * (215 / median) ** 0.11
+    # 以 215 Hz 为参考升 3 半音，保留 89% 的起伏，保持时长。
+    y = call([sound, pitch], "Change gender", 1.092, target, 0.89, 1.0).values[0]
+    y = np.pad(y, (0, max(0, len(x) + 2 * pad - len(y))))
+    y = low_shelf(y[pad : pad + len(x)])
+    a = envelope(x)
+    lag = int(np.argmax(correlate(envelope(y), a))) - len(a) + 1
+    if 2 < abs(lag) < 32:
+        y = np.roll(y, -(SR // 1000) * lag)
+    active = np.flatnonzero(abs(x) > 1e-5)
+    start, end = active[0], active[-1]
+    points = [
+        0,
+        max(1, start - 660),
+        max(2, start - 60),
+        min(end + 60, len(x) - 3),
+        min(end + 660, len(x) - 2),
+        len(x) - 1,
+    ]
+    y *= np.interp(np.arange(len(x)), points, [0, 0, 1, 1, 0, 0])
+    loud = meter.integrated_loudness
+    return y * 10 ** ((loud(x) - loud(y)) / 20)
+
+
+def tune(stereo):
+    pm.praat.run("random_initializeWithSeedUnsafelyButPredictably (36)")
+    meter = pyln.Meter(SR)
+    mono = (stereo @ GAINS) / 2
+    out = np.zeros_like(mono)
+    previous = 0
+    for start, end in SPANS:
+        a, b = round(start * SR), round(end * SR)
+        if not previous <= a < b <= len(out) or np.any(abs(mono[previous:a]) > 1e-5):
+            raise ValueError("请检查 SPANS 的顺序、边界和未覆盖的对白")
+        out[a:b] = tune_line(mono[a:b], meter)
+        previous = b
+    if np.any(abs(mono[previous:]) > 1e-5):
+        raise ValueError("最后一个窗口后还有对白，请检查 SPANS")
+    # 在内存中复现压齿前的 24 位中间文件。
+    stereo = out[:, None] * GAINS
+    if not np.isfinite(stereo).all() or np.max(abs(stereo)) >= 1:
+        raise ValueError("调制后有无效采样或削波，请检查输入电平")
+    with BytesIO() as buf:
+        sf.write(buf, stereo, SR, format="WAV", subtype="PCM_24")
+        buf.seek(0)
+        return load(buf)
+
+
+def deess(stereo):
+    """只在齿音强且相对突出时衰减 6.5–8 kHz，最多 1.5 dB。"""
+    window = slice(round(DEESS[0] * SR), round(DEESS[1] * SR))
+    mono = (stereo[window] @ GAINS) / 2
+    opts = {"fs": SR, "nperseg": 1536, "noverlap": 1296}
+    f, _, z = stft(mono, **opts)
+
+    def db(low, high):
+        power = abs(z[(f >= low) & (f < high)]) ** 2
+        return 10 * np.log10(1e-12 + np.sum(power, axis=0) * 4 / 3)
+
+    upper, lower = db(6500, 8000), db(150, 5200)
+    s = np.clip((upper + 41) / 9, 0, 1) * np.clip((upper - lower + 17) / 10, 0, 1)
+    curve = gaussian_filter1d(maximum_filter1d(s, size=3), 1.45)
+    weight = np.interp(f, [0, 5750, 6500, 8000, 8750, SR / 2], [0, 0, 1, 1, 0, 0])
+    gain = 10 ** (-1.5 * weight[:, None] * curve[None, :] / 20)
+    _, delta = istft(z * (gain - 1), **opts)
+    out = stereo.copy()
+    out[window] += delta[: len(mono), None] * GAINS
+    return np.rint(out * 2**23) / 2**23
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("input", type=Path, help="已对齐的 B 干声 WAV")
+    parser.add_argument(
+        "--deess-only", action="store_true", help="输入已调童声，只压齿"
+    )
+    parser.add_argument(
+        "--name", default="boy-B-preview.wav", help="cache 下的新 WAV 文件名"
+    )
+    args = parser.parse_args()
+    cache = Path(__file__).resolve().parents[1] / "cache"
+    if (
+        cache.is_symlink()
+        or Path(args.name).name != args.name
+        or not args.name.endswith(".wav")
+    ):
+        parser.error("只能写入本集 cache 目录下的新 .wav 文件")
+    target = cache / args.name
+    if target.exists():
+        parser.error(f"文件已存在，请用 --name 另取文件名 {target}")
+    data = load(args.input)
+    out = deess(data if args.deess_only else tune(data))
+    if not np.isfinite(out).all() or np.max(abs(out)) >= 1:
+        parser.error("输出有无效采样或削波，请检查输入电平")
+    cache.mkdir(exist_ok=True)
+    with target.open("xb+") as dest:
+        sf.write(dest, out, SR, format="WAV", subtype="PCM_24")
+    print(target)
+
+
+if __name__ == "__main__":
+    main()

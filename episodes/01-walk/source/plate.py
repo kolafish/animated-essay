@@ -89,7 +89,7 @@ def encode(filename, *, bake, wait=False):
             "-c:a",
             "aac",
             "-b:a",
-            "192k",
+            "224k",
             "-metadata",
             "title=又是被小孩哥数落的一天",
         ]

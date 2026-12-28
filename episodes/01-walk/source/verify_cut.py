@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 import numpy as np
 from exposures import boundary, span
+from mix_readings import DELIVERY, WINDOWS, read24
 from timeline import (
     CARD_TIMES,
     CUES,
@@ -60,10 +61,7 @@ def check_streams(movie=MOVIE):
 
 
 def check_dialogue(movie=MOVIE):
-    with wave.open(str(EP / "audio/mix.wav")) as wav:
-        track = np.frombuffer(wav.readframes(wav.getnframes()), "<i2")
-    if len(track) != 2 * OUTPUT_FRAMES * (RATE // OUTPUT_FPS):
-        raise ValueError("请先按定稿时钟重建 48 kHz 双声道混音")
+    track = read24(EP / "audio/mix.wav", DELIVERY).ravel()
     data = decode("-i", movie, "-vn", "-f", "f32le")
     actual = np.frombuffer(data, "<f4")
     mouth = np.array(json.loads((EP / "audio/mouth.json").read_text()))
@@ -71,9 +69,8 @@ def check_dialogue(movie=MOVIE):
     for i, (start, end, _, words) in enumerate(CUES, 1):
         # Compare the decoded AAC at its exact timeline position, allowing for
         # lossy coding. Also reject lines with no active jaw keyframes.
-        span = slice(
-            2 * round(to_output(start) * RATE), 2 * round(to_output(end) * RATE)
-        )
+        a, b = WINDOWS[i - 1]
+        span = slice(2 * round(a * RATE), 2 * round(b * RATE))
         r = np.corrcoef(track[span], actual[span])[0, 1]
         if not np.isfinite(r) or r < 0.96:
             raise ValueError(f"第 {i} 句音频与混音不符  {words}")
@@ -121,10 +118,11 @@ def check_graphics(movie=MOVIE):
     rows = json.loads((EP / "layers/strips.json").read_text(encoding="utf8"))
     (caption,) = [r for r in rows if r["file"] == "line-07.png"]
     if (
-        caption["name"] != "然后又是 Life Mem App"
+        caption["name"] != "然后又是 Life Mem"
+        or not any(r["name"] == "Life Mem App" and r["channel"] == 2 for r in rows)
         or not caption["first"] <= 253 < caption["end"]
     ):
-        raise ValueError("请从更新后的第七句重建 App 字幕")
+        raise ValueError("第七句只在项目卡片上保留 App，请检查卡片与字幕图层")
     fifth = [r for r in rows if r["file"].startswith("item5-")]
     first, end = HAND_FRAMES.stop, round(TITLE * FPS) + 1
     if (
@@ -134,8 +132,12 @@ def check_graphics(movie=MOVIE):
         or any(r["first"] < first and r["end"] > HAND_FRAMES.start for r in rows)
     ):
         raise ValueError("手部特写须干净，第五项从反应镜头开始并留足阅读时间")
-    for f in (55, 61, 64, 69, 174, 209, 244, 274, first + 5, end + 8):
-        (row,) = [r for r in rows if r["channel"] == 2 and r["first"] <= f < r["end"]]
+    samples = [(f, 2) for f in (55, 61, 64, 69, 174, 209, 244, 274, first + 5, end + 8)]
+    samples.extend([(244, 3), (340, 3)])
+    for f, channel in samples:
+        (row,) = [
+            r for r in rows if r["channel"] == channel and r["first"] <= f < r["end"]
+        ]
         layer = sk.Image.open(str(EP / "layers" / row["file"]))
         rgba = layer.toarray(colorType=sk.ColorType.kRGBA_8888_ColorType)
         solid = rgba[:, :, 3] == 255
@@ -290,6 +292,7 @@ def check_archive():
             "layers/strips.json",
         }
         required.update("layers/" + row["file"] for row in rows)
+        required.update(f"audio/lines/{i:02d}.wav" for i in range(1, len(CUES) + 1))
         missing = {base + path for path in required} - set(bundle.namelist())
         if missing:
             raise ValueError(f"工程包缺少 {sorted(missing)}")

@@ -132,7 +132,7 @@ def package(target):
 请先完整解压，在 Blender 中打开 aosen.blend。工程使用相对路径，移动时请保留各子目录与工程文件的相对位置。
 
 「03 · 定稿」是 24 fps、921 帧的发布剪辑。轨道 1 使用去掉字幕和声音的定稿底片，轨道 2 和 3 分别为插图与字幕。修改三维动作后请用仓库的 make.py 重新渲染、烘焙和导出。
-「02 · 合成与声音」沿用动作工程的 12 fps 和原速对词。两个合成场景的轨道 6 默认启用双人对白和环境声混音。轨道 5 是备用的妈妈对词版，轨道 4 只有环境声。切换时只开启一条音轨，避免环境声叠加。
+「02 · 合成与声音」使用动作工程的 12 fps 和按动作时钟回排的对词。两个合成场景的轨道 6 默认启用双人对白和环境声混音。轨道 5 是备用的妈妈对词版，轨道 4 只有环境声。切换时只开启一条音轨，避免环境声叠加。
 
 在「01 · 冬天的奥森」中选「黏土 · 脸壳」，在物体自定义属性里调「口型」（0–7）。嘴型图集已打包。旋转「眼球 · 转动」调整视线。眉毛、上眼皮、下眼皮和睫缘各自有形态键。第 346 帧她避开孩子的目光，第 361–379 帧切到低枝上的乌鸦，第 380 帧回到妈妈的近景。乌鸦和栖枝的特写模型只在这个镜头里显示。
 
@@ -142,7 +142,7 @@ def package(target):
 
 第 482–507 帧是手部特写。先停住四指，第 490.5–494 帧弹开拇指。第 508 帧切回小孩哥，左上角出现第五项，半眯眼和微撇嘴保持到片尾。动作工程 45 秒、12 fps。发布版 38.375 秒、1920×1080，开场跟拍与手部特写另渲染了 35 和 25 个半帧，以 24 fps 播放。片名落稳后另留 22 帧定格，伴着远处的鸟鸣收尾。
 
-audio/mom-reading.wav 和 audio/boy-dialogue.wav 分别是妈妈和小孩哥的干声。另附 video/walk.srt 中文字幕。
+audio/mom-reading.wav 和 audio/boy-dialogue.wav 分别是辽宁晓北和小孩哥 B 的定稿干声，已含语速和音色处理。另附 video/walk.srt 中文字幕。
 """
     files = [
         "aosen.blend",
@@ -158,6 +158,7 @@ audio/mom-reading.wav 和 audio/boy-dialogue.wav 分别是妈妈和小孩哥的�
         "layers/strips.json",
         "video/walk.srt",
     ]
+    files.extend(f"audio/lines/{i:02d}.wav" for i in range(1, 14))
     rows = json.loads((EP / "layers/strips.json").read_text(encoding="utf-8"))
     for name in sorted({row["file"] for row in rows}):
         if Path(name).name != name or "\\" in name or Path(name).suffix != ".png":

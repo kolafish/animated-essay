@@ -1,4 +1,4 @@
-"""Play the episode locally and audition built-in voices for each role."""
+"""Play the local v4 performances and offer separate online voice auditions."""
 
 import argparse
 import asyncio
@@ -16,7 +16,9 @@ from timeline import CUES
 from timing import OUTPUT_SECONDS, to_output
 
 EP = Path(__file__).resolve().parents[1]
-ACTORS = {"mom": "zh-CN-liaoning-XiaobeiNeural", "boy": "zh-CN-YunxiaNeural"}
+# These voices and rate presets apply only to an explicit online audition.
+# The boy's B performance is available in the local WAV files only.
+ONLINE_DEFAULTS = {"mom": "zh-CN-liaoning-XiaobeiNeural", "boy": "zh-CN-YunxiaNeural"}
 VOICES = {
     "mom": {
         "zh-CN-liaoning-XiaobeiNeural": "晓北 · 辽宁",
@@ -25,18 +27,16 @@ VOICES = {
     },
     "boy": {"zh-CN-YunxiaNeural": "云夏"},
 }
-# Take 07 keeps the original 07b through Lifemem and adds Yunxia’s “App”.
-# The line buttons play the original takes. Time labels follow the final mix.
 READINGS = {
     "zh-CN-YunxiaNeural": {
         1: (-5, "海马捲捲，是什么？"),
         4: (-16, "你看啊。"),
         5: (-7, "一开始，是那个写小说的网站，"),
         6: (-10, "然后是写回忆录的小程序；"),
-        7: (0, "然后又是，Lifemem，app。"),
+        7: (0, "然后又是 Life Mem，"),
         8: (3, "今天，又，冒出来一个海马捲捲。"),
         9: (-15, "你能不能……坚持一下啊？"),
-        10: (-23, "不要这么，半途而废。"),
+        10: (-23, "不要这么半途而废。"),
     },
     "zh-CN-liaoning-XiaobeiNeural": {
         2: (2, "你是怎么知道海马捲捲的？！"),
@@ -60,19 +60,17 @@ READINGS = {
         13: (1, "我开始做一个……视频版的生活小剧场了。"),
     },
 }
-RATES = tuple(READINGS[ACTORS[role]][i][0] for i, (_, _, role, _) in enumerate(CUES, 1))
-TAKES = {i: READINGS[ACTORS[role]][i][1] for i, (_, _, role, _) in enumerate(CUES, 1)}
 SCRIPT = [
     {
         "index": i,
         "role": role,
         "text": line,
         "start": round(to_output(start), 3),
-        "rate": RATES[i - 1],
         "rates": {voice: READINGS[voice][i][0] for voice in VOICES[role]},
     }
     for i, (start, _, role, line) in enumerate(CUES, 1)
 ]
+# Serve the mastered 48 kHz stereo 24-bit lines unchanged, at their final pace.
 ROUTES = {
     f"/line/{i}": EP / "audio" / "lines" / f"{i:02d}.wav"
     for i in range(1, len(CUES) + 1)
@@ -90,7 +88,7 @@ def page():
     config = {
         "seconds": round(OUTPUT_SECONDS, 3),
         "lines": SCRIPT,
-        "defaults": ACTORS,
+        "defaults": ONLINE_DEFAULTS,
         "voices": VOICES,
     }
     payload = json.dumps(config, ensure_ascii=False).replace("<", "\\u003c")
@@ -100,12 +98,12 @@ def page():
 
 async def speak(role, text, rate, voice=None):
     if voice is None:
-        voice = ACTORS[role]
+        voice = ONLINE_DEFAULTS[role]
     if voice not in VOICES[role]:
         raise ValueError("Unknown voice for this role")
     for i, (_, _, r, line) in enumerate(CUES, 1):
         if r == role and text == line:
-            text = TAKES[i] if voice == ACTORS[role] else READINGS[voice][i][1]
+            text = READINGS[voice][i][1]
             break
     data = bytearray()
     request = edge_tts.Communicate(text, voice, rate=f"{rate:+d}%")
@@ -174,9 +172,9 @@ class Desk(BaseHTTPRequestHandler):
                 raise ValueError()
             req = json.loads(self.rfile.read(size))
             role, words, rate = req["role"], req["text"].strip(), int(req["rate"])
-            voice = req.get("voice", ACTORS[role])
+            voice = req.get("voice", ONLINE_DEFAULTS[role])
             if (
-                role not in ACTORS
+                role not in ONLINE_DEFAULTS
                 or voice not in VOICES[role]
                 or not 1 <= len(words) <= 600
                 or not -25 <= rate <= 25

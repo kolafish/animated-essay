@@ -39,10 +39,15 @@ def check():
     with wave.open(str(AUDIO / "bed.wav")) as bed:
         if bed.getparams()[:4] != (2, 2, 48000, SECONDS * 48000):
             raise ValueError("环境声应为全片长度的 48 kHz 双声道 16 位 WAV")
-    for i in range(1, len(CUES) + 1):
+    sys.path.insert(0, str(SOURCE))
+    from mix_readings import WINDOWS, park_tracks
+
+    park_tracks()
+    for i, ((a, b), _) in enumerate(zip(WINDOWS, CUES, strict=True), 1):
         with wave.open(str(AUDIO / "lines" / f"{i:02}.wav")) as line:
-            if line.getnframes() < line.getframerate() // 10:
-                raise ValueError(f"第 {i} 句对白过短")
+            count = round(b * SAMPLE_RATE) - round(a * SAMPLE_RATE)
+            if line.getparams()[:4] != (2, 3, SAMPLE_RATE, count):
+                raise ValueError(f"第 {i} 句应为 48 kHz 双声道 PCM24，共 {count} 帧")
     for name in CURVES:
         values = json.loads((AUDIO / name).read_text(encoding="utf8"))
         if len(values) != FRAMES or not all(0 <= v <= 1 for v in values):
@@ -102,7 +107,8 @@ def run(python, script, *args):
 
 def prepare():
     run(sys.executable, "mix_readings.py")
-    for name in (*MIXES, *CURVES):
+    # Jaw keyframes are approved picture inputs. A new mix must never replace them.
+    for name in MIXES:
         shutil.copyfile(EP / "cache/mix-cut" / name, AUDIO / name)
     run(sys.executable, "captions.py")
 
@@ -119,7 +125,12 @@ def ready():
             else OUTPUT_FRAMES * SAMPLE_RATE // OUTPUT_FPS
         )
         with wave.open(str(path)) as track:
-            if track.getparams()[:4] != (2, 2, SAMPLE_RATE, count):
+            width = (
+                2
+                if name.startswith("source-") or name in ("park.wav", "fx-only.wav")
+                else 3
+            )
+            if track.getparams()[:4] != (2, width, SAMPLE_RATE, count):
                 return False
     return True
 

@@ -105,6 +105,11 @@ def check_commit(commit):
         )
         if mode == "000000" and LEGACY.fullmatch(name):
             allowed = True
+        # The approved park and its isolated sync reference are one FLAC.
+        # Require the same release marker and version bump as for the plate.
+        if name == "episodes/01-walk/audio/park-fx.flac":
+            releases.add("01-walk")
+            allowed = True
         if match := RELEASE.fullmatch(name):
             releases.add(match[1])
             allowed = True

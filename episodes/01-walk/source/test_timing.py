@@ -26,7 +26,7 @@ class TimingTests(unittest.TestCase):
     def test_approved_dialogue(self):
         self.assertEqual((BASE, MOM, BOY), (1.12, 1.06, 1.10))
         self.assertEqual((MOTION_FRAMES, TITLE_HOLD, OUTPUT_FRAMES), (899, 22, 921))
-        self.assertEqual(CUES[6], (19.1, 21.35, "boy", "然后又是 Life Mem App，"))
+        self.assertEqual(CUES[6], (19.1, 21.35, "boy", "然后又是 Life Mem，"))
         self.assertLess(CUES[6][1], CUES[7][0])
         self.assertEqual(OUTPUT_FPS, 24)
         self.assertEqual(round(OUTPUT_SECONDS * SAMPLE_RATE), 1_842_000)

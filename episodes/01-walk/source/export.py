@@ -98,9 +98,10 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
 
     frames = OUTPUT_FRAMES if aosen else FRAMES * 2
     with wave.open(str(sound)) as track:
+        width = 3 if aosen and (dubbed or mom) else 2
         if track.getparams()[:4] != (
             2,
-            2,
+            width,
             SAMPLE_RATE,
             frames * SAMPLE_RATE // OUTPUT_FPS,
         ):
@@ -194,7 +195,7 @@ def export(dubbed, rebuild, wait=False, *, aosen=False, mom=False, clip=None):
         "-c:a",
         "aac",
         "-b:a",
-        "192k",
+        "224k",
         "-ar",
         "48000",
         "-movflags",

@@ -6,7 +6,7 @@
 
 冬日晴天，妈妈和小孩哥在奥森散步。小孩哥掰着手指数到第四个，妈妈才小声说，还有个更新的。一说起新点子，她又忍不住笑了。
 
-**定稿 v3** 采用[新版母子冬装](../../assets/portraits/renders/pair.png)，片长 38.375 秒，1920 × 1080，24 fps，共 921 帧。13 句普通话对白保留晓北和云夏的录音，配上鸟鸣、风和脚步声。从仓库根目录运行 `sh episodes/01-walk/rebuild.sh`，打开 `video/aosen-quick.mp4` 观看带声版。[定稿镜头说明和练习方法](../../docs/最佳实践.md)记录了两人的造型、语气和节奏。
+**定稿 v4** 采用[新版母子冬装](../../assets/portraits/renders/pair.png)，片长 38.375 秒，1920 × 1080，24 fps，共 921 帧。13 句对白使用辽宁晓北和小孩哥 B 童声，配上鸟鸣、风和脚步声。从仓库根目录运行 `sh episodes/01-walk/rebuild.sh`，打开 `video/aosen-quick.mp4` 观看带声版。[定稿镜头说明和练习方法](../../docs/最佳实践.md)记录了两人的造型、语气和节奏。
 
 以下秒数按成片计。文中的三维帧号取自 12 fps 动作工程，可在 Blender 场景 01 中定位。
 
@@ -28,7 +28,7 @@
 
 [![小孩哥边走边数项目，清单上移，切回小孩哥后出现第五项](video/counting.jpg)](video/counting.jpg)
 
-Life Mem App 记下走过的路线，海马卷卷把照片串成日记。第三、四张卡在名字下各留一行说清用途，这样，开场那句“海马卷卷是什么？”就有了答案。
+小孩哥只说“然后又是 Life Mem”，底部字幕和 SRT 与口播一致。右侧卡片写全名 Life Mem App，记下走过的路线，海马卷卷把照片串成日记。第三、四张卡在名字下各留一行说清用途，这样，开场那句“海马卷卷是什么？”就有了答案。
 
 从“你看啊”到“今天又冒出来一个海马卷卷”用同一个半身跟拍镜头。每伸出一根手指，右侧清单就往上移一格。片尾先看拇指弹开。切回小孩哥的半身镜头后，“⑤ 生活小剧场”出现在画面左上方，停留 26 个输出帧，约 1.08 秒。
 
@@ -78,21 +78,23 @@ EP=episodes/01-walk
 
 ## 声音与台词
 
-[逐句音频](audio/lines/) · [环境声](audio/bed.wav) · [13 句文本](audio/双人台词.txt)
+[13 句定稿录音](audio/lines/) · [双人台词](audio/双人台词.txt) · [成片字幕](video/walk.srt) · [声音素材说明](../../docs/素材同步.md#第一集定稿需要哪些声音)
 
-[晓北和云夏 · 原声选段](audio/试戏/晓北和云夏.mp3) · [晓伊和云夏 · 备选试戏](audio/试戏/晓伊和云夏.mp3) 是选角阶段的对照。要听本集定稿语速，请先运行快速合成，再打开 `video/aosen-quick.mp4`。
+**妈妈用辽宁晓北。** [反问孩子时](audio/lines/03.wav)说得快，听到他一件件数，声音低下来。“其实……”停半拍，提到“更新的”又有了底气。[最后一句](audio/lines/13.wav)把兴奋放在“生活”“剧”，末尾轻声“了”自然收低。保留东北口音和原来的说话人。
 
-**妈妈**沿用辽宁晓北。听到“海马卷卷”先是一愣，追问“你又偷看我手机了？”时微微抬眉。被数落后垂下眼，“其实……”之后停约 0.56 秒，到“更新”两字才抬手比划。讲到“视频版”时抬眼，轻轻扬起“生活小剧场了”的尾音，带着笑意看回儿子。原有试听基准为 1.12 倍，这版妈妈再快 6%，常规对白为源录音对齐后的 1.1872 倍。
+**小孩哥用 B 童声。** [开场](audio/lines/01.wav)边走边问，连续几个“然后”轻轻带过。[第三个项目](audio/lines/07.wav)说到 Mem 就停。[“你能不能坚持一下啊？”](audio/lines/09.wav)后面接[“不要这么半途而废。”](audio/lines/10.wav) 小学生说出大人常用的成语，配上半眯眼，像是这话已经说过很多遍了。
 
-**小孩哥**沿用云夏，常规对白在 1.12 倍上再快 10%，即 1.232 倍。把接连出现的几个“然后”读轻，点出不同的项目。最后两句用[局部剪辑](source/voice_edit.py)重新分配字间时长和轻重，收住“坚”和“要”的高音，让“这么半途而废”连起来说。这一段已经单独剪过，只再加快 10%。第七句保留了原来的“然后又是 Life Mem”，从同一声线的新录音里接上“App”。缩短句中空白，下一句仍从 17.856 秒开始。
+这次以 B 的自然对白为底，在 215 Hz 附近升约 3 个半音，保留 89% 的音高起伏，共振峰乘 1.092，230 Hz 低架均衡减 4 dB，逐句匹配响度。只在齿音突出时压低 6.5–8 kHz，最多减 1.5 dB。可听[“写小说的网站”](audio/lines/05.wav)检查擦音。
 
-[分段时间映射](source/timing.py)同时决定音频长度和画面时码。[画面取样](source/exposures.py)按输出帧中心挑选源姿势，三维画面、字幕、插图、声音和特写使用同一份映射。手机、乌鸦和第五张卡片的出场时刻沿用试剪。最后一帧定格延长 22 帧，约 0.92 秒。
+**重建用成片速度的 WAV。** [混音脚本](source/mix_readings.py)按 `WINDOWS` 的入点摆放 13 条 48 kHz 双声道 24 位干声，再加上 `audio/park-fx.flac` 的前两个声道。后两个声道只核验[八处提示音](source/foley.py)，不重复叠加。保留最后 22 帧定格期间渐远的鸟鸣。定稿混音测得约 −15.3 LUFS，AAC 真峰约 −1.9 dBTP。
 
-[混音脚本](source/mix_readings.py) 对两条干声分别轻压缩，将孩子人声以 270 Hz 为中心衰减 2.7 dB，抑制第一句的突入，稍微托起妈妈的轻声。目标约 −15 LUFS，导出后测量 AAC 成片。[拟音脚本](source/foley.py) 从脚步声的起音生成短音效，手机桌面浮现时轻轻弹响，前四项在右侧逐级升高（988、1109、1245、1480 Hz，声像 +0.20）。拇指弹到位时响一声居中的短木敲。切回半身，第五声在左侧接到 1661 Hz（声像 −0.20）。片名落下时响起盖章声，尾声保留公园底噪，远处一声鸟鸣渐弱。
+[时间映射](source/timing.py)保留原剪辑的 1.12 倍基准、妈妈再快 6%、孩子再快 10% 和最后两句的局部节奏，供[画面取样](source/exposures.py)与字幕排版。v4 沿用同一无字底片、镜头和手调口型，归档只换第七句底部字幕及其索引文字。录音窗口留有气口，与字幕阅读时间不必等长。不要再次提速、升调或用新音量包络覆盖口型。45 秒的[环境录音](audio/bed.wav)和回排的对词只供动作工程用。
+
+[童声微调脚本](source/voice_edit.py)供有未处理 B 干声时做新试音，需要独立的科学计算和 Praat 环境。它不会在重建时运行。新试音的无声辅音相位可能与当时录制的样本不同，复现定稿直接用逐句录音。原始试音、语音模型和生成缓存均留在本地。
 
 将仓库下载到本地，直接打开[试听页](source/reading_desk.html)即可听单句和两组试戏。运行下方的 `prepare` 会生成定稿混音 `audio/mix.wav`、两条定稿人声 `mom-reading.wav` 和 `boy-dialogue.wav`、环境与拟音轨 `park.wav`、提示音校验轨 `fx-only.wav`，另保留供 12 fps 工程用的 `source-mix.wav` 和 `source-mom-mix.wav`。
 
-在 Mac 上双击[双人配音.command](双人配音.command)，浏览器会打开本机配音台。点击任一句可试听本集的录音。妈妈可选晓北、晓伊或晓晓。选角色、改文字、调语速，再点“生成配音”即可试听和下载新的 MP3，不会改写本集文件。关闭启动时的终端窗口即可停止服务。
+在 Mac 上双击[双人配音.command](双人配音.command)，浏览器会打开本机配音台。点击任一句可试听本集的录音。妈妈可选晓北、晓伊或晓晓。在线试读的孩子是云夏，页面里的两组云夏对戏属于早期试音。听小孩哥 B 请点本集单句或整集。选角色、改文字、调语速，再点“生成配音”即可试听和下载新的 MP3，不会改写本集文件。关闭启动时的终端窗口即可停止服务。
 
 重建这集使用仓库中已选好的合成对白，无需录音或在线朗读。只有主动生成新台词时，[edge-tts](https://github.com/rany2/edge-tts) 会将输入的台词交给微软在线语音服务。第一次启动配音台需要 uv 和网络来安装依赖。单句使用 `audio/lines/01.wav` 到 `13.wav`。语音有单独的断句和多音字读法，字幕保留原文。
 
@@ -108,7 +110,7 @@ EP=episodes/01-walk
 | 10.19–10.96 | 小孩哥把手从兜里抽出来。 | 小孩哥　你看啊， |
 | 11.08–13.27 | 伸出食指，出现 Pawtale。 | 小孩哥　一开始是那个写小说的网站， |
 | 13.43–15.71 | 伸出第二根手指，Pawtale 上移，老余口述弹出。 | 小孩哥　然后是写回忆录的小程序， |
-| 15.95–17.78 | 伸出第三根手指，Life Mem App 下写着“记下走过的路”。 | 小孩哥　然后又是 Life Mem App， |
+| 15.95–17.78 | 伸出第三根手指，Life Mem App 下写着“记下走过的路”。 | 小孩哥　然后又是 Life Mem， |
 | 17.86–20.21 | 第四根手指。他在“又”字上抬眼，海马卷卷下写着“把照片串成日记”。 | 小孩哥　今天又冒出来一个海马卷卷。 |
 | 20.67–22.42 | 小孩哥抬头盯着妈妈。 | 小孩哥　你能不能坚持一下啊？ |
 | 22.60–24.38 | 妈妈垂下下巴，抿嘴移开目光。 | 小孩哥　不要这么半途而废。 |
@@ -129,7 +131,7 @@ EP=episodes/01-walk
 
 - **01 · 冬天的奥森** 包含母子、树林、跑道、鸟、摄像机和灯光。时间线标记可定位到镜头切换。头部与手指的姿态可通过关键帧调整。
 - **02 · 合成与声音** 通过视频序列编辑器引用场景 01。轨道 2 放回想、项目名和片名，轨道 3 放字幕，轨道 4 放环境声，轨道 5 放备用妈妈对词版，轨道 6 默认播放动作时间轴的对词混音。
-- **03 · 定稿** 使用 921 帧的无字底片和分角色调速的混音，图层已映射到 24 fps。两个合成场景的轨道 4 至 6 每次只开启一条。移动工程时请保留 `plates/`、`layers/` 和 `audio/` 的相对位置。改动作后重新渲染、导出，场景 03 会重新生成，有手工修改请先另存。
+- **03 · 定稿** 使用 921 帧的无字底片和按定稿入点合成的双人混音，图层已映射到 24 fps。两个合成场景的轨道 4 至 6 每次只开启一条。移动工程时请保留 `plates/`、`layers/` 和 `audio/` 的相对位置。改动作后重新渲染、导出，场景 03 会重新生成，有手工修改请先另存。
 - 文本编辑器里的「本集 · 台词与时间」和「定稿 · 语速与镜头」分别列出源时码与成片时码。单独的 SRT 供剪辑用，播放已带字幕的 MP4 时可关闭外挂字幕。
 
 ## 手部动作
@@ -142,23 +144,25 @@ EP=episodes/01-walk
 
 ## 从源码重建
 
-使用 [第一集 v3 源码包](https://github.com/kolafish/animated-essay/archive/refs/tags/episode-01-walk-v3.zip) 或检出标签 `episode-01-walk-v3`。
+使用 [第一集 v4 源码包](https://github.com/kolafish/animated-essay/archive/refs/tags/episode-01-walk-v4.zip) 或检出标签 `episode-01-walk-v4`。
 
-在 macOS 或 Linux 上先安装 uv、FFmpeg 和 ffprobe，FFmpeg 需支持 libx264。此次制作使用 macOS、FFmpeg 7.1.1 和 Blender Python 5.2.6。克隆仓库后在根目录执行，任选一行。
+在 macOS 或 Linux 上先安装 uv、FFmpeg 和 ffprobe，FFmpeg 需支持 libx264 和 FLAC 解码。此次制作使用 macOS、FFmpeg 7.1.1 和 Blender Python 5.2.6。克隆仓库后在根目录执行，任选一行。
 
 | 目标 | 命令 | 本集目录下的输出 |
 | --- | --- | --- |
-| 用 v3 底片和逐句录音重建定稿 | `sh episodes/01-walk/rebuild.sh` | `video/aosen-quick.mp4` |
-| 试渲“Life Mem App”的口型与字幕 | `sh episodes/01-walk/rebuild.sh clip 229 257` | `cache/clips/0229-0257.mp4` |
+| 用 v4 底片和逐句录音重建定稿 | `sh episodes/01-walk/rebuild.sh` | `video/aosen-quick.mp4` |
+| 核对“Life Mem”的底部字幕与右侧卡片 | `sh episodes/01-walk/rebuild.sh clip 229 257` | `cache/clips/0229-0257.mp4` |
 | 试渲新版黏土脸与手势 | `sh episodes/01-walk/rebuild.sh clip 380 432` | `cache/clips/0380-0432.mp4` |
 | 从模型试渲手机镜头 | `sh episodes/01-walk/rebuild.sh clip 52 72` | `cache/clips/0052-0072.mp4` |
 | 从模型重新渲染全片并打包 | `sh episodes/01-walk/rebuild.sh full` | `aosen.blend`、`video/aosen-dubbed.mp4`、`video/aosen-blender.zip` |
 
 默认使用 CPU，支持 Metal 的 Mac 可以在 clip 或 full 命令末尾加 `--metal`。快速版使用[归档里的无声底片](release/plates/aosen.mp4)。底片已经压缩，快速合成与逐帧导出会有细微画质差异。更新三维后运行 `make.py render` 和 `make.py export`，后者会烘焙新的 24 fps 无字底片、更新场景 03 并生成成片与工程包。仅改字幕、手机插图或混音可合成本地版。
 
+核对定稿时，使用本集已装好依赖的 Python 运行 `python -m unittest discover -s episodes/01-walk/source`。测试逐采样核对双人混音、分轨和提示音，检查口型、台词稿、卡片和字幕。后续确认新版本时再按新审片的实测数据更新基准。
+
 ### 日常编辑与定稿
 
-[归档清单](release/manifest.json)记录底片、图层索引和每个文件的 SHA-256。v3 的 79 份图层使用 60 张不同的 PNG。完整克隆、浅克隆和源码 ZIP 都包含恢复所需的数据。运行重建入口会核验清单并还原原文件名。试片和全渲只恢复图层。恢复遇到手改文件会停止并保留它。
+[归档清单](release/manifest.json)记录底片、图层索引和每个文件的 SHA-256。v4 的 79 份图层使用 60 张不同的 PNG。完整克隆、浅克隆和源码 ZIP 都包含恢复所需的数据。运行重建入口会核验清单并还原原文件名。试片和全渲只恢复图层。恢复遇到手改文件会停止并保留它。
 
 日常编辑用下面的分步命令。首次准备先恢复工作副本，修改后用 `"$PY" "$EP/source/plate.py"` 合成本地版，改三维时先更新底片。工作目录 `layers/` 和 `plates/*.mp4` 不随提交同步。确认定稿后才按[归档步骤](../../docs/素材同步.md)发布新版。
 
@@ -208,7 +212,7 @@ PY="$EP/.venv/bin/python"
 
 | 要调整的部分 | 从哪里改 |
 | --- | --- |
-| 台词和时间 | 编辑 [timeline.py](source/timeline.py) 的 `CUES` 和时长，替换 `audio/lines/` 的对应编号 WAV，用 [timing.py](source/timing.py) 核对每段起止、说话人和语速，若要换掉最后两句请按新录音重标 [voice_edit.py](source/voice_edit.py) 的剪辑点，并在 [performance.py](source/performance.py) 中对齐圆唇和闭唇的时刻。运行 `prepare` 后按需更新图层，再重建工程和画面。 |
+| 台词和时间 | 按 [混音脚本](source/mix_readings.py) 的 `WINDOWS` 核对入点和长度。台词文字改在 [timeline.py](source/timeline.py) 的 `CUES`，同步台词稿、试听页、字幕图层和 SRT。只换声音时用原片复制视频流，验收其哈希。需要重做口型时才改 [performance.py](source/performance.py) 和表演曲线，在副本试渲。 |
 | 字幕和片名 | [captions.py](source/captions.py) 负责排版。运行 `"$PY" "$EP/source/layers.py"` 重画字幕和片名，需要本机有相应中文字体。重新排版会更新 `layers/strips.json` 和图层，随后重建工程。用当前字幕合成无需本地中文字体或手机原图。 |
 | 表情和走位 | [clay.py](../../assets/portraits/face_rig/clay.py) 生成脸壳、腮红和嘴型材质。[gaze.py](../../assets/portraits/face_rig/gaze.py) 和 [lids.py](../../assets/portraits/face_rig/lids.py) 控制眼球、眼皮和眉毛。[expressions.py](source/expressions.py) 按 [performance.py](source/performance.py) 的节奏设置关键帧。[walkrig.py](source/walkrig.py) 与 [acting.py](source/acting.py) 控制行走、转头和手势。 |
 | 场景与镜头 | [story.py](source/story.py) 编排镜头，[film.py](source/film.py) 组装灯光和场景。单独复用奥森可打开[独立场景](../../assets/scenes/aosen-winter/aosen-winter.blend)。 |
