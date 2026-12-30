@@ -4,6 +4,10 @@
 
 [![冬装合照](renders/duo.png)](renders/duo.png)
 
+## 书桌前的母子
+
+[三套桌前造型与透明预览](desk-looks/README.md)　妈妈穿浅驼色假两件，戴微笑项链和莫比乌斯耳环。小孩哥的两件 Minecraft 圆领卫衣可以分开追加。
+
 ## 妈妈
 
 [五套穿搭](wardrobe.md) · [Blender 衣橱](wardrobe.blend) · [正脸透明图](../characters/mother-front.png)
