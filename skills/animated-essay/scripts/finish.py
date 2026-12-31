@@ -81,17 +81,24 @@ def poses(ep, t):
 
 def layers(ep, t):
     rows = json.loads(local(ep, "layers/strips.json").read_text(encoding="utf8"))
-    if not isinstance(rows, list) or (t.CUES and not rows):
+    if not isinstance(rows, list) or (getattr(t, "DISPLAY", t.CUES) and not rows):
         raise ValueError("图层清单无效或有对白却缺少图层")
     for row in rows:
         name = row["file"]
         if Path(name).name != name or "\\" in name or not name.endswith(".png"):
             raise ValueError("只允许图层目录内的 PNG 文件名")
+        rate = row.get("fps", t.FPS)
+        if type(rate) is not int or rate not in (t.FPS, 2 * t.FPS):
+            raise ValueError("图层 fps 须为源帧率或成片帧率")
         if any(type(row[k]) is not int for k in ("first", "end", "channel")) or not (
-            1 <= row["first"] < row["end"] <= t.FRAMES + 1
+            1 <= row["first"] < row["end"] <= t.FRAMES * (rate // t.FPS) + 1
         ):
             raise ValueError("图层帧号或轨道无效")
     return sorted(rows, key=lambda r: r["channel"])
+
+
+def layer_rate(t, rows):
+    return max((r.get("fps", t.FPS) for r in rows), default=t.FPS)
 
 
 def overlays(ep, t, rows):
@@ -107,8 +114,14 @@ def overlays(ep, t, rows):
             canvas.drawImage(sk.Image.MakeFromEncoded(sk.Data.MakeWithCopy(data)), 0, 0)
         return bytes(surface.makeImageSnapshot().encodeToData(sk.kPNG, 100))
 
-    for f in range(1, t.FRAMES + 1):
-        yield flatten(tuple(r["file"] for r in rows if r["first"] <= f < r["end"]))
+    # Legacy cards use source frames. A subtitle may start halfway through one.
+    rate = layer_rate(t, rows)
+    spans = []
+    for row in rows:
+        step = rate // row.get("fps", t.FPS)
+        spans.append(((row["first"] - 1) * step, (row["end"] - 1) * step, row["file"]))
+    for f in range(t.FRAMES * (rate // t.FPS)):
+        yield flatten(tuple(name for first, end, name in spans if first <= f < end))
 
 
 def verify(path, t, sound):
@@ -150,23 +163,26 @@ def encode(ep, t, bake):
     plate = local(ep, "plates/animation.mp4")
     target = plate if bake else local(ep, "video/episode.mp4")
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-xerror"]
+    rows = []
+    rate = 2 * t.FPS
+    if not bake:
+        verify(plate, t, False)
+        rows = layers(ep, t)
+        rate = layer_rate(t, rows)
     pipe = [
         "-f",
         "image2pipe",
         "-framerate",
-        str(t.FPS * (2 if bake else 1)),
+        str(rate),
         "-vcodec",
         "png",
         "-i",
         "pipe:0",
     ]
-    rows = []
     if bake:
         frames = poses(ep, t)
         cmd += pipe + ["-an", "-vf", "scale=out_color_matrix=bt709:out_range=tv"]
     else:
-        verify(plate, t, False)
-        rows = layers(ep, t)
         frames = overlays(ep, t, rows) if rows else ()
         cmd += [
             "-protocol_whitelist",

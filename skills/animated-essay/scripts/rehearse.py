@@ -115,17 +115,29 @@ def captions(out, t):
     # Use the two caption colours from the series. Check each glyph and fit.
     w, h = t.SIZE
     rows = []
-    for n, (a, b, role, words) in enumerate(t.CUES, 1):
-        text = subtitle_text(words)
+    split = hasattr(t, "DISPLAY")
+    track = t.DISPLAY if split else t.CUES
+    rate = 2 * t.FPS if split else t.FPS
+    texts = [subtitle_text(words) for _, _, _, words in track]
+    layouts = texts.copy()
+    if split:
+        # Anchor an accumulating line to its final width, even for three reveals.
+        for i in range(len(track) - 2, -1, -1):
+            _, b, role, _ = track[i]
+            start, _, following, _ = track[i + 1]
+            if b == start and role == following and texts[i + 1].startswith(texts[i]):
+                layouts[i] = layouts[i + 1]
+    for n, (a, b, role, _) in enumerate(track, 1):
+        text, line = texts[n - 1], layouts[n - 1]
         for family in ("PingFang SC", "Noto Sans CJK SC"):
             face = sk.Typeface.MakeFromName(family, sk.FontStyle.Bold())
-            if face and all(face.unicharToGlyph(ord(c)) for c in text):
+            if face and all(face.unicharToGlyph(ord(c)) for c in line):
                 break
         else:
             raise ValueError(f"第 {n} 条字幕缺字，请更换字体或拆句")
         size = min(w / 15, h / 17)
         font = sk.Font(face, size)
-        width = font.measureText(text)
+        width = font.measureText(line)
         if width > w * 0.90:
             raise ValueError(f"第 {n} 条字幕过长，请拆句或单独排版")
         surface = sk.Surface(w, h)
@@ -149,8 +161,9 @@ def captions(out, t):
             {
                 "file": filename,
                 "name": text,
-                "first": math.ceil(a * t.FPS) + 1,
-                "end": math.ceil(b * t.FPS) + 1,
+                "first": math.ceil(a * rate) + 1,
+                "end": math.ceil(b * rate) + 1,
+                **({"fps": rate} if split else {}),
                 "channel": 3,
             }
         )
